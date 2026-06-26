@@ -4,6 +4,9 @@
 
 A stress-free **spiral day planner** for Logseq.
 
+<img width="1229" height="904" alt="image" src="https://github.com/user-attachments/assets/037b3a5e-0bbb-48d8-ac05-68f38470b1f4" />
+
+
 This is an unofficial, independent Logseq port of Tom Barys's
 [Nautilus for Roam Research](https://github.com/tombarys/roam-depot-nautilus).
 The planning concept, visual design, and original ClojureScript implementation
