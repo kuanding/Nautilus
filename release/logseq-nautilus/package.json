@@ -1,0 +1,20 @@
+{
+  "name": "logseq-nautilus",
+  "version": "0.1.0",
+  "description": "Stress-free spiral day planner for Logseq — a port of Nautilus for Roam Research.",
+  "main": "dist/index.html",
+  "logseq": {
+    "id": "logseq-nautilus",
+    "title": "Nautilus",
+    "icon": "./icon.svg"
+  },
+  "keywords": [
+    "logseq",
+    "plugin",
+    "planner",
+    "tasks",
+    "spiral",
+    "nautilus"
+  ],
+  "license": "MIT"
+}

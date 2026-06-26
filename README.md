@@ -1,0 +1,108 @@
+# ꩜ Nautilus for Logseq
+
+[繁體中文使用說明](./README.zh-TW.md)
+
+A stress-free **spiral day planner** for Logseq.
+
+This is an unofficial, independent Logseq port of Tom Barys's
+[Nautilus for Roam Research](https://github.com/tombarys/roam-depot-nautilus).
+The planning concept, visual design, and original ClojureScript implementation
+come from the Roam project; this repository adapts that idea for Logseq's plugin
+API and block model.
+
+Nautilus draws your day as a clock-spiral. Fixed events sit at their real times;
+unfinished tasks flow into the gaps and are continuously **pushed forward past
+the present moment** so the spiral always shows what is still feasible today. No
+AI — you control order and durations; the only automatic behaviour is the
+push-forward.
+
+Events are yellow, tasks are blue, done tasks fade to grey.
+
+## Install
+
+### For Logseq users
+
+The easiest path is to use the prebuilt release folder:
+
+1. Download `logseq-nautilus-<version>.zip` from GitHub Releases.
+2. Unzip it.
+3. In Logseq: **⋯ → Settings → Advanced → enable Developer mode**.
+4. **⋯ → Plugins → Load unpacked plugin** and select the unzipped
+   `logseq-nautilus` folder.
+
+You can also clone this repository directly:
+
+1. Download or clone this repository.
+2. In Logseq: **⋯ → Settings → Advanced → enable Developer mode**.
+3. **⋯ → Plugins → Load unpacked plugin** and select either the repository
+   folder or `release/logseq-nautilus`.
+
+The repository includes the built plugin at `dist/main.js`, so you do not need
+to run `npm install` just to use it.
+
+### For development
+
+```bash
+npm install
+npm run build
+```
+
+After installing dependencies, load `logseq-unpacked` in Logseq instead of the
+development root. The root then contains `node_modules`, and some Logseq builds
+scan the whole tree very slowly. The build step keeps `logseq-unpacked` synced
+with the files Logseq actually needs.
+
+## Usage
+
+1. On a block (ideally at the top of today's **journal** page), type `/Nautilus`
+   to insert `{{renderer :nautilus, 22, 30, 8}}`.
+2. **Indent your tasks and events as child blocks** of that block.
+3. Notation (same as Roam Nautilus):
+   - **Events** = any row containing a time range: `9:30-10:15 Standup`,
+     `12:30-13 Lunch`, `11am-2pm Workshop` (12h and 24h both work; `-`, `–`, or
+     `to` as separator). Events are fixed.
+   - **Tasks** = every other non-empty row. Use a Logseq marker if you like:
+     `TODO Call Jack 10m`.
+   - **Duration**: `Nm` or `Nmin` (e.g. `10m`, `45min`); otherwise the default.
+   - **Progress**: `dNN%` (e.g. `d50%`) shrinks the task's footprint, or **click
+     a task slice** on today's journal to add 10% each click until DONE.
+   - **Done time**: `dHH:MM` (e.g. `d14:30`) shows a grey completed segment.
+     Reaching 100% via clicking flips the marker to `DONE` and stamps the time.
+   - **Red highlight**: set a trigger word in settings, then add that bare word
+     (no spaces/brackets) to a row.
+4. Reorder child blocks to reprioritise. A task placed *after* an event in the
+   list cannot be scheduled before that event ends.
+
+The red clock-hand and the push-forward only appear when the Nautilus lives on
+**today's** journal page.
+
+## Settings (defaults for newly inserted spirals)
+
+- **Workday start** — 6, 7 or 8 am.
+- **Default task duration** — minutes (5–60).
+- **Max legend length** — characters (15–30).
+- **Red-color trigger word** — a word/#tag that forces a row red.
+
+Macro arguments override these per-instance, in order:
+`{{renderer :nautilus, <legendLen>, <defaultDuration>, <workdayStartHours>, "<redTag>"}}`
+
+## Development
+
+```bash
+npm install        # install build dependencies
+npm run build      # bundle src -> dist/main.js and sync logseq-unpacked
+npm run release    # create release/logseq-nautilus for end users
+npm run watch      # rebuild on change
+npm run typecheck  # tsc --noEmit
+```
+
+## Attribution
+
+All design credit and the original planning concept belong to Tom Barys and the
+Nautilus for Roam Research project. This repository is an independent Logseq
+port and is not affiliated with or endorsed by the original author.
+
+Sources:
+
+- Original project: [tombarys/roam-depot-nautilus](https://github.com/tombarys/roam-depot-nautilus)
+- Article: [Nautilus for Roam Research](https://freelancing.eu/news/nautilus-for-roam-research/)

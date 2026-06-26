@@ -1,0 +1,35 @@
+{
+  "name": "logseq-nautilus",
+  "version": "0.1.0",
+  "description": "Stress-free spiral day planner for Logseq — a port of Nautilus for Roam Research.",
+  "main": "dist/index.html",
+  "scripts": {
+    "build": "node esbuild.config.mjs",
+    "release": "node scripts/package-release.mjs",
+    "watch": "node esbuild.config.mjs --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "logseq": {
+    "id": "logseq-nautilus",
+    "title": "Nautilus",
+    "icon": "./icon.svg"
+  },
+  "keywords": [
+    "logseq",
+    "plugin",
+    "planner",
+    "tasks",
+    "spiral",
+    "nautilus"
+  ],
+  "license": "MIT",
+  "overrides": {
+    "dompurify": "^3.4.11",
+    "lodash-es": "^4.18.1"
+  },
+  "devDependencies": {
+    "@logseq/libs": "^0.3.4",
+    "esbuild": "^0.28.1",
+    "typescript": "^5.4.5"
+  }
+}
