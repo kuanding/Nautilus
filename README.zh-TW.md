@@ -4,6 +4,9 @@ Nautilus 是一個給 Logseq 用的螺旋時鐘日計畫工具。
 
 這個專案是 Tom Barys 的 [Nautilus for Roam Research](https://github.com/tombarys/roam-depot-nautilus) 的非官方、獨立 Logseq port。原始的規劃概念、視覺設計，以及 ClojureScript 實作都來自 Roam 版本；這個 repository 的工作是把它改寫成 Logseq plugin，並適配 Logseq 的 block model 和 plugin API。
 
+<img width="1229" height="904" alt="image" src="https://github.com/user-attachments/assets/7db34468-b50b-4876-b536-58bc9d3cc1eb" />
+
+
 它會把今天的行程畫成一個 SVG 螺旋鐘：
 
 - 固定時間的事件會放在實際時間上。
