@@ -20,6 +20,7 @@ export interface Settings {
   defaultDuration: number;
   workdayStart: number; // minutes from midnight
   customColor1Tag: string;
+  autoPostpone: boolean;
 }
 
 export interface NautEvent {

@@ -73,11 +73,15 @@ with the files Logseq actually needs.
 4. Reorder child blocks to reprioritise. A task placed *after* an event in the
    list cannot be scheduled before that event ends.
 
-The red clock-hand and the push-forward only appear when the Nautilus lives on
-**today's** journal page.
+The red clock-hand and push-forward appear on normal pages and **today's**
+journal page. Other dated journal pages remain static. Unfinished tasks are
+pushed to the next 10-minute boundary (for example, at 17:01 scheduling resumes
+at 17:10).
 
 ## Settings (defaults for newly inserted spirals)
 
+- **Automatically postpone unfinished tasks** — moves unfinished tasks to the
+  next 10-minute boundary; enabled by default.
 - **Workday start** — 6, 7 or 8 am.
 - **Default task duration** — minutes (5–60).
 - **Max legend length** — characters (15–30).

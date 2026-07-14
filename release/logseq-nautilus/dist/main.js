@@ -3781,7 +3781,7 @@
     const second = (_b = rows[1]) != null ? _b : "";
     return "<g>" + el("text", { ...common, y: center.cy - g.fontSize / 2 }, esc(first)) + el("text", { ...common, y: center.cy + g.fontSize / 2 }, esc(second)) + "</g>";
   }
-  function calcSliceParams(ev, index, dailyPage, now, g) {
+  function calcSliceParams(ev, index, livePage, now, g) {
     var _a, _b;
     const outerRadius = outerRadiusAt(
       (Math.trunc(ev.start / 60) % SNAIL_BLUEPRINT_OUTER_RADIUSES.length + SNAIL_BLUEPRINT_OUTER_RADIUSES.length) % SNAIL_BLUEPRINT_OUTER_RADIUSES.length,
@@ -3794,7 +3794,7 @@
     const todoBg = (_a = ev.bgColor) != null ? _a : TODO_PALETTE[(index % 4 + 4) % 4];
     const meetingBg = (_b = ev.bgColor) != null ? _b : MEETING_PALETTE[(index % 4 + 4) % 4];
     let bgColor = null;
-    if (meeting) bgColor = dailyPage && expired ? "rgba(128,128,128,0.1)" : meetingBg;
+    if (meeting) bgColor = livePage && expired ? "rgba(128,128,128,0.1)" : meetingBg;
     else if (todo) bgColor = ev.doneAt != null ? "rgba(128,128,128,0.1)" : todoBg;
     return {
       startAngle: minToAngle(ev.start),
@@ -3802,11 +3802,11 @@
       bgColor,
       done,
       outerRadius,
-      clickToProgress: dailyPage && todo
+      clickToProgress: livePage && todo
     };
   }
-  function eventSlice(ev, index, legendRect, innerRadius, dailyPage, center, settings, now, g) {
-    const p = calcSliceParams(ev, index, dailyPage, now, g);
+  function eventSlice(ev, index, legendRect, innerRadius, livePage, center, settings, now, g) {
+    const p = calcSliceParams(ev, index, livePage, now, g);
     return slice(p.startAngle, p.endAngle, innerRadius, p.outerRadius, center, settings, {
       bgColor: p.bgColor,
       text: ev.description,
@@ -3821,7 +3821,7 @@
   function nonFree(events) {
     return events.filter((e) => e.freetime !== true);
   }
-  function eventsToSlices(events, dailyPage, center, settings, now, g) {
+  function eventsToSlices(events, livePage, center, settings, now, g) {
     const rects = [];
     const out = [];
     const evs = nonFree(events);
@@ -3830,7 +3830,7 @@
       const radius = SNAIL_BLUEPRINT_OUTER_RADIUSES[(Math.trunc(ev.start / 60) % SNAIL_BLUEPRINT_OUTER_RADIUSES.length + SNAIL_BLUEPRINT_OUTER_RADIUSES.length) % SNAIL_BLUEPRINT_OUTER_RADIUSES.length];
       const rect = getLegendRect(rects, ev.description, midR, radius, center, settings.legendLenLimit, g);
       rects.push(rect);
-      out.push(eventSlice(ev, i, rect, g.innerRadius, dailyPage, center, settings, now, g));
+      out.push(eventSlice(ev, i, rect, g.innerRadius, livePage, center, settings, now, g));
     });
     return "<g>" + out.join("") + "</g>";
   }
@@ -3858,7 +3858,7 @@
     };
   }
   function renderSVG(input) {
-    const { events, doneTodos, dailyPage, showDone, pageTitle, now, settings, geom: g } = input;
+    const { events, doneTodos, livePage, showDone, pageTitle, now, settings, geom: g } = input;
     const startWidth = 600;
     const startHeight = 0.7 * 600;
     const dims = eventsToDimensions(events, { cx: startWidth / 2, cy: startHeight / 2 }, settings, g);
@@ -3866,12 +3866,18 @@
     const defs = '<defs><pattern id="naut-dot-pattern" width="4" height="4" patternUnits="userSpaceOnUse"><circle r="0.5" cx="1" cy="1" fill="gray"/><circle r="0.5" cx="5" cy="5" fill="gray"/></pattern></defs>';
     const blueprint = snailBlueprint(g.innerRadius, center, settings, g);
     const doneOverlay = showDone && doneTodos.length ? doneTodos.map((ev) => eventSlice(ev, 1, null, g.innerRadius, false, center, settings, now, g)).join("") : "";
-    const slices = eventsToSlices(events, dailyPage, center, settings, now, g);
-    const clockHand = dailyPage ? slice(minToAngle(now) - 1, minToAngle(now) + 1, 0, center.cy, center, settings, {
+    const slices = eventsToSlices(events, livePage, center, settings, now, g);
+    const clockHand = livePage ? slice(minToAngle(now) - 1, minToAngle(now) + 1, 0, center.cy, center, settings, {
       bgColor: CLOCK_HAND_COLOR
     }) : "";
     const label = centralLabel(splitAndTrim(pageTitle, LEN_CENTRAL_LEGEND), center, g);
     return `<svg width="${Math.round(dims.width)}" height="${Math.round(dims.height)}" xmlns="http://www.w3.org/2000/svg" font-family="${FONT_FAMILY}" font-size="${g.fontSize}" style="max-width:100%;overflow:visible">` + defs + "<g>" + blueprint + doneOverlay + slices + clockHand + label + "</g></svg>";
+  }
+
+  // src/time.ts
+  var SCHEDULE_INTERVAL_MINUTES = 10;
+  function nextScheduleBoundary(minutes, interval = SCHEDULE_INTERVAL_MINUTES) {
+    return Math.ceil(minutes / interval) * interval;
   }
 
   // src/main.ts
@@ -3881,7 +3887,8 @@
     legendLenLimit: 22,
     defaultDuration: 15,
     workdayStartHours: 8,
-    customColor1Tag: ""
+    customColor1Tag: "",
+    autoPostpone: true
   };
   function between2(x, a, b) {
     return x >= a && x <= b;
@@ -3894,6 +3901,12 @@
     const n = readInt(value, fallback);
     return between2(n, min, max) ? n : fallback;
   }
+  function readBoolean(value, fallback) {
+    if (typeof value === "boolean") return value;
+    if (value === "true") return true;
+    if (value === "false") return false;
+    return fallback;
+  }
   function argsToSettings(args) {
     var _a, _b;
     const [, a1, a2, a3, a4] = args;
@@ -3902,12 +3915,14 @@
     const baseDur = boundedInt(s.defaultDuration, defaults.defaultDuration, 5, 60);
     const baseWs = boundedInt(s.workdayStartHours, defaults.workdayStartHours, 6, 8);
     const baseTag = (_b = s.customColor1Tag) != null ? _b : defaults.customColor1Tag;
+    const autoPostpone = readBoolean(s.autoPostpone, defaults.autoPostpone);
     const tagRaw = a4 != null ? a4.trim().replace(/^["']|["']$/g, "") : baseTag;
     return {
       legendLenLimit: boundedInt(a1, baseLen, 15, 30),
       defaultDuration: boundedInt(a2, baseDur, 5, 60),
       workdayStart: boundedInt(a3, baseWs, 6, 8) * 60,
-      customColor1Tag: tagRaw
+      customColor1Tag: tagRaw,
+      autoPostpone
     };
   }
   var REF_RE = /\(\(([0-9a-fA-F-]{36})\)\)/g;
@@ -3972,10 +3987,10 @@
       };
     }
     const page = block.page ? await logseq.Editor.getPage(block.page.id) : null;
-    const dailyPage = !!(page == null ? void 0 : page.journalDay) && page.journalDay === todayJournalDay();
+    const livePage = !(page == null ? void 0 : page.journalDay) || page.journalDay === todayJournalDay();
     const pageTitle = (_a = page == null ? void 0 : page.originalName) != null ? _a : "";
     const now = nowMinutes();
-    const planFromTime = dailyPage ? now : settings.workdayStart;
+    const planFromTime = livePage && settings.autoPostpone ? nextScheduleBoundary(now) : settings.workdayStart;
     const rows = await childRows(block.children);
     const rowUuids = new Set(rows.map((r) => r.uid));
     const [events, doneTodos] = populateEvents(rows, planFromTime, settings);
@@ -3988,7 +4003,7 @@
     const svg = renderSVG({
       events,
       doneTodos,
-      dailyPage,
+      livePage,
       showDone,
       pageTitle,
       now,
@@ -4109,6 +4124,13 @@
     console.log("Nautilus for Logseq loaded.");
   }
   var settingsSchema = [
+    {
+      key: "autoPostpone",
+      type: "boolean",
+      default: true,
+      title: "Automatically postpone unfinished tasks",
+      description: "Move unfinished tasks to the next 10-minute boundary on live planning pages."
+    },
     {
       key: "workdayStartHours",
       type: "enum",

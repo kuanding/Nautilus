@@ -16,6 +16,7 @@ import {
   populateEvents,
 } from "./parse";
 import { renderSVG } from "./render";
+import { nextScheduleBoundary } from "./time";
 
 const MACRO = ":nautilus";
 
@@ -35,6 +36,7 @@ const defaults = {
   defaultDuration: 15,
   workdayStartHours: 8,
   customColor1Tag: "",
+  autoPostpone: true,
 };
 
 function between(x: number, a: number, b: number): boolean {
@@ -51,6 +53,13 @@ function boundedInt(value: unknown, fallback: number, min: number, max: number):
   return between(n, min, max) ? n : fallback;
 }
 
+function readBoolean(value: unknown, fallback: boolean): boolean {
+  if (typeof value === "boolean") return value;
+  if (value === "true") return true;
+  if (value === "false") return false;
+  return fallback;
+}
+
 function argsToSettings(args: string[]): Settings {
   // args[0] is the macro name; the rest mirror Roam's positional params.
   const [, a1, a2, a3, a4] = args;
@@ -59,6 +68,7 @@ function argsToSettings(args: string[]): Settings {
   const baseDur = boundedInt(s.defaultDuration, defaults.defaultDuration, 5, 60);
   const baseWs = boundedInt(s.workdayStartHours, defaults.workdayStartHours, 6, 8);
   const baseTag = (s.customColor1Tag as string) ?? defaults.customColor1Tag;
+  const autoPostpone = readBoolean(s.autoPostpone, defaults.autoPostpone);
 
   const tagRaw = a4 != null ? a4.trim().replace(/^["']|["']$/g, "") : baseTag;
 
@@ -67,6 +77,7 @@ function argsToSettings(args: string[]): Settings {
     defaultDuration: boundedInt(a2, baseDur, 5, 60),
     workdayStart: boundedInt(a3, baseWs, 6, 8) * 60,
     customColor1Tag: tagRaw,
+    autoPostpone,
   };
 }
 
@@ -157,11 +168,16 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
   }
 
   const page = block.page ? await logseq.Editor.getPage((block.page as { id: number }).id) : null;
-  const dailyPage = !!page?.journalDay && page.journalDay === todayJournalDay();
+  // Normal pages (for example a persistent "ForToday" dashboard) are live
+  // planners too. Only journal pages for another date remain static.
+  const livePage = !page?.journalDay || page.journalDay === todayJournalDay();
   const pageTitle = page?.originalName ?? "";
 
   const now = nowMinutes();
-  const planFromTime = dailyPage ? now : settings.workdayStart;
+  // Keep unfinished work aligned to practical ten-minute planning slots.
+  // The clock hand still uses the exact current minute.
+  const planFromTime =
+    livePage && settings.autoPostpone ? nextScheduleBoundary(now) : settings.workdayStart;
 
   const rows = await childRows(block.children as Array<BlockEntity | BlockUUIDTuple> | undefined);
   const rowUuids = new Set(rows.map((r) => r.uid));
@@ -179,7 +195,7 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
   const svg = renderSVG({
     events: events as NautEvent[],
     doneTodos,
-    dailyPage,
+    livePage,
     showDone,
     pageTitle,
     now,
@@ -324,6 +340,13 @@ function main() {
 }
 
 const settingsSchema = [
+  {
+    key: "autoPostpone",
+    type: "boolean",
+    default: true,
+    title: "Automatically postpone unfinished tasks",
+    description: "Move unfinished tasks to the next 10-minute boundary on live planning pages.",
+  },
   {
     key: "workdayStartHours",
     type: "enum",

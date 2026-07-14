@@ -268,7 +268,7 @@ interface SliceParams {
   clickToProgress: boolean;
 }
 
-function calcSliceParams(ev: NautEvent, index: number, dailyPage: boolean, now: number, g: Geom): SliceParams {
+function calcSliceParams(ev: NautEvent, index: number, livePage: boolean, now: number, g: Geom): SliceParams {
   const outerRadius = outerRadiusAt(
     ((Math.trunc(ev.start! / 60) % SNAIL_BLUEPRINT_OUTER_RADIUSES.length) +
       SNAIL_BLUEPRINT_OUTER_RADIUSES.length) %
@@ -282,7 +282,7 @@ function calcSliceParams(ev: NautEvent, index: number, dailyPage: boolean, now: 
   const todoBg = ev.bgColor ?? TODO_PALETTE[((index % 4) + 4) % 4];
   const meetingBg = ev.bgColor ?? MEETING_PALETTE[((index % 4) + 4) % 4];
   let bgColor: string | null = null;
-  if (meeting) bgColor = dailyPage && expired ? "rgba(128,128,128,0.1)" : meetingBg;
+  if (meeting) bgColor = livePage && expired ? "rgba(128,128,128,0.1)" : meetingBg;
   else if (todo) bgColor = ev.doneAt != null ? "rgba(128,128,128,0.1)" : todoBg;
   return {
     startAngle: minToAngle(ev.start!),
@@ -290,7 +290,7 @@ function calcSliceParams(ev: NautEvent, index: number, dailyPage: boolean, now: 
     bgColor,
     done,
     outerRadius,
-    clickToProgress: dailyPage && todo,
+    clickToProgress: livePage && todo,
   };
 }
 
@@ -299,13 +299,13 @@ function eventSlice(
   index: number,
   legendRect: Rect | null,
   innerRadius: number,
-  dailyPage: boolean,
+  livePage: boolean,
   center: Center,
   settings: Settings,
   now: number,
   g: Geom,
 ): string {
-  const p = calcSliceParams(ev, index, dailyPage, now, g);
+  const p = calcSliceParams(ev, index, livePage, now, g);
   return slice(p.startAngle, p.endAngle, innerRadius, p.outerRadius, center, settings, {
     bgColor: p.bgColor,
     text: ev.description,
@@ -325,7 +325,7 @@ function nonFree(events: NautEvent[]): NautEvent[] {
 /** Accumulate collision-free legend rects + their slice strings. */
 function eventsToSlices(
   events: NautEvent[],
-  dailyPage: boolean,
+  livePage: boolean,
   center: Center,
   settings: Settings,
   now: number,
@@ -344,7 +344,7 @@ function eventsToSlices(
       ];
     const rect = getLegendRect(rects, ev.description, midR, radius, center, settings.legendLenLimit, g);
     rects.push(rect);
-    out.push(eventSlice(ev, i, rect, g.innerRadius, dailyPage, center, settings, now, g));
+    out.push(eventSlice(ev, i, rect, g.innerRadius, livePage, center, settings, now, g));
   });
   return "<g>" + out.join("") + "</g>";
 }
@@ -388,7 +388,7 @@ function eventsToDimensions(
 export interface RenderInput {
   events: NautEvent[];
   doneTodos: NautEvent[];
-  dailyPage: boolean;
+  livePage: boolean;
   showDone: boolean;
   pageTitle: string;
   now: number;
@@ -398,7 +398,7 @@ export interface RenderInput {
 
 /** Build the full SVG markup for one Nautilus instance. */
 export function renderSVG(input: RenderInput): string {
-  const { events, doneTodos, dailyPage, showDone, pageTitle, now, settings, geom: g } = input;
+  const { events, doneTodos, livePage, showDone, pageTitle, now, settings, geom: g } = input;
   const startWidth = 600;
   const startHeight = 0.7 * 600;
   const dims = eventsToDimensions(events, { cx: startWidth / 2, cy: startHeight / 2 }, settings, g);
@@ -418,9 +418,9 @@ export function renderSVG(input: RenderInput): string {
           .join("")
       : "";
 
-  const slices = eventsToSlices(events, dailyPage, center, settings, now, g);
+  const slices = eventsToSlices(events, livePage, center, settings, now, g);
 
-  const clockHand = dailyPage
+  const clockHand = livePage
     ? slice(minToAngle(now) - 1, minToAngle(now) + 1, 0, center.cy, center, settings, {
         bgColor: CLOCK_HAND_COLOR,
       })
