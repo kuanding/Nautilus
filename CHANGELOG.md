@@ -26,6 +26,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   panel, and bilingual documentation.
 - Reproducible Chrome extension assembly and PNG icon generation through
   `npm run build:chrome`.
+- Per-day work notes in the static and Chrome editions, saved locally with the
+  journal and included in JSON backup/restore.
+- End-of-day rich clipboard summaries with the spiral image, completed tasks,
+  continuing tasks, and work notes, plus text-copy and PNG-download fallbacks.
 
 ### Changed
 
@@ -37,6 +41,17 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   spiral without a redundant schedule heading.
 - Every browser-edition block now has a direct, touch-friendly delete button;
   deleting the final block leaves one empty editable row.
+- Existing Today journals reconcile unfinished tasks from the previous journal
+  once, so open work remains visible until completed or explicitly removed
+  without being duplicated.
+- Desktop scaling now responds continuously across large and ultrawide
+  viewports, including larger spiral labels, task text, summaries, controls,
+  and notes while retaining the compact Chrome side-panel layout.
+- The spiral center now shows only the time or historical date without a
+  redundant “Current time” label.
+- Completing a browser-edition task now moves it immediately into a distinct
+  Completed section below the Add block control; reopening it returns the task
+  to the active list.
 
 ## [0.2.0] - 2026-07-27
 

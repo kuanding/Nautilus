@@ -104,6 +104,16 @@
             <b id="add-block-label">新增區塊</b>
           </button>
 
+          <section class="completed-blocks" id="completed-blocks" hidden>
+            <h2 id="completed-blocks-title">完成</h2>
+            <div
+              class="completed-block-list"
+              id="completed-block-list"
+              role="list"
+              aria-label="已完成區塊"
+            ></div>
+          </section>
+
           <div class="overflow-card" id="overflow-card" hidden>
             <div class="overflow-icon">!</div>
             <div>
@@ -153,6 +163,31 @@
           <p class="interaction-note" id="interaction-note">
             點擊螺旋上的任務可增加 10% 進度；拖曳左側區塊即可重排優先順序。
           </p>
+
+          <section class="work-notes" aria-labelledby="work-notes-title">
+            <div class="work-notes-heading">
+              <div>
+                <h3 id="work-notes-title">工作筆記</h3>
+                <p id="work-notes-hint">自動儲存在今天；不會排入時間表。</p>
+              </div>
+              <button class="copy-summary" id="copy-summary" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <rect x="8" y="8" width="11" height="11" rx="2"></rect>
+                  <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"></path>
+                </svg>
+                <span id="copy-summary-label">複製收工摘要</span>
+              </button>
+            </div>
+            <textarea
+              id="work-notes-input"
+              rows="4"
+              maxlength="10000"
+              placeholder="記下決策、問題、交接事項或明天要接續的內容…"
+            ></textarea>
+            <p class="copy-summary-hint" id="copy-summary-hint">
+              複製螺旋圖片及文字清單，方便貼到郵件、筆記或聊天工具。
+            </p>
+          </section>
 
           <footer class="site-credit" id="site-credit">
             <span>

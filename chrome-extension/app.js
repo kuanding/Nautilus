@@ -99,6 +99,7 @@
       "export-button": "backupButton",
       "save-state-copy": "saved",
       "add-block-label": "addBlock",
+      "completed-blocks-title": "completed",
       "overflow-title": "overflowTitle",
       "spiral-svg-title": "spiralSvgTitle",
       "spiral-svg-description": "spiralSvgDescription",
@@ -110,6 +111,10 @@
       "legend-done": "completed",
       "now-label": "nowLabel",
       "interaction-note": "interaction",
+      "work-notes-title": "workNotesTitle",
+      "work-notes-hint": "workNotesHint",
+      "copy-summary-label": "copySummary",
+      "copy-summary-hint": "copySummaryHint",
       "other-editions-label": "otherEditions",
       "logseq-edition-link": "logseqEdition",
       "chrome-edition-link": "chromeEdition",
@@ -151,8 +156,10 @@
     setAttribute("previous-day", "aria-label", "previousDay");
     setAttribute("next-day", "aria-label", "nextDay");
     setAttribute("dismiss-hint", "aria-label", "dismissHint");
+    setAttribute("work-notes-input", "placeholder", "workNotesPlaceholder");
     setAttribute("close-settings", "aria-label", "closeSettings");
     setAttribute("block-list", "aria-label", "blockListAria");
+    setAttribute("completed-block-list", "aria-label", "completedBlockListAria");
     const dateSrLabel = document.querySelector(".date-nav .sr-only");
     if (dateSrLabel) dateSrLabel.textContent = t("chooseDate");
     document.dispatchEvent(
@@ -231,11 +238,13 @@
     return SAMPLE_BLOCKS.map((block) => ({ ...block, id: createId() }));
   }
 
-  function emptyJournal(key, blocks = []) {
+  function emptyJournal(key, blocks = [], rolledOverFrom = null) {
     return {
       title: defaultJournalTitle(key),
       titleCustomized: false,
       blocks,
+      notes: "",
+      rolledOverFrom,
       createdAt: new Date().toISOString(),
     };
   }
@@ -295,6 +304,9 @@
               ? journal.titleCustomized
               : !LEGACY_DEFAULT_TITLES.has(normalizedTitle),
           blocks: Array.isArray(journal.blocks) ? journal.blocks.map(normalizeBlock) : [],
+          notes: typeof journal.notes === "string" ? journal.notes : "",
+          rolledOverFrom:
+            typeof journal.rolledOverFrom === "string" ? journal.rolledOverFrom : null,
           createdAt: journal.createdAt || new Date().toISOString(),
         };
       }
@@ -344,12 +356,41 @@
     return carryOverBlocks(source.blocks, state.settings);
   }
 
+  function carrySignature(block) {
+    const parsed = parseBlock(block, state.settings);
+    return `${parsed.description.toLocaleLowerCase()}|${parsed.plannedDuration}|${parsed.urgent}`;
+  }
+
   function ensureJournal(key, options = {}) {
-    if (state.journals[key]) return { created: false, carried: 0 };
     const sourceKey = previousJournalKey(key);
+    const existing = state.journals[key];
+    if (existing) {
+      if (
+        options.rollover !== false &&
+        sourceKey &&
+        existing.rolledOverFrom !== sourceKey
+      ) {
+        const existingTasks = new Set(
+          existing.blocks
+            .filter((block) => parseBlock(block, state.settings).type === "task")
+            .map(carrySignature),
+        );
+        const carried = rolloverBlocks(sourceKey).filter(
+          (block) => !existingTasks.has(carrySignature(block)),
+        );
+        existing.blocks.unshift(...carried);
+        existing.rolledOverFrom = sourceKey;
+        return { created: false, carried: carried.length, sourceKey };
+      }
+      return { created: false, carried: 0 };
+    }
     const carried =
       options.rollover !== false && sourceKey ? rolloverBlocks(sourceKey) : [];
-    state.journals[key] = emptyJournal(key, carried);
+    state.journals[key] = emptyJournal(
+      key,
+      carried,
+      options.rollover !== false ? sourceKey || null : null,
+    );
     return { created: true, carried: carried.length, sourceKey };
   }
 
@@ -652,8 +693,11 @@
 
   function renderBlocks(focusId = null, caret = "end") {
     const list = document.getElementById("block-list");
+    const completedList = document.getElementById("completed-block-list");
+    const completedSection = document.getElementById("completed-blocks");
     const journal = currentJournal();
     list.replaceChildren();
+    completedList.replaceChildren();
 
     journal.blocks.forEach((block) => {
       const parsed = parseBlock(block, state.settings);
@@ -724,10 +768,12 @@
       row.addEventListener("dragover", handleDragOver);
       row.addEventListener("drop", handleDrop);
       row.addEventListener("dragend", handleDragEnd);
-      list.append(row);
+      const targetList = parsed.type === "task" && parsed.done ? completedList : list;
+      targetList.append(row);
       resizeTextarea(input);
     });
 
+    completedSection.hidden = completedList.childElementCount === 0;
     if (!journal.blocks.length) {
       addBlock(null, "", 0, false);
       return;
@@ -735,7 +781,7 @@
 
     if (focusId) {
       requestAnimationFrame(() => {
-        const input = list.querySelector(`textarea[data-id="${CSS.escape(focusId)}"]`);
+        const input = document.querySelector(`textarea[data-id="${CSS.escape(focusId)}"]`);
         if (!input) return;
         input.focus();
         const position = caret === "start" ? 0 : input.value.length;
@@ -1221,12 +1267,7 @@
       }),
       svgElement(
         "text",
-        { x: CENTER.x, y: CENTER.y - 5, class: "center-copy" },
-        state.selectedDate === localDateKey() ? t("currentTime") : t("nowOutsideJournal"),
-      ),
-      svgElement(
-        "text",
-        { x: CENTER.x, y: CENTER.y + 18, class: "center-time" },
+        { x: CENTER.x, y: CENTER.y + 6, class: "center-time" },
         state.selectedDate === localDateKey()
           ? formatClock(now)
           : state.selectedDate.slice(5).replace("-", "/"),
@@ -1346,6 +1387,7 @@
     document.getElementById("page-date-heading").textContent = formatDateHeading(
       state.selectedDate,
     );
+    document.getElementById("work-notes-input").value = journal.notes || "";
     document.getElementById("syntax-card").hidden = state.hintDismissed;
     renderBlocks(focusId);
     renderSchedule();
@@ -1442,6 +1484,303 @@
     saveState(true);
     renderPage();
     closeSettings();
+  }
+
+  function buildDaySummary() {
+    const completed = [];
+    const continuing = [];
+    for (const block of currentJournal().blocks) {
+      const parsed = parseBlock(block, state.settings);
+      if (parsed.type !== "task" || !parsed.description) continue;
+      if (parsed.done) {
+        completed.push(
+          parsed.doneAt == null
+            ? parsed.description
+            : `${parsed.description} — ${formatClock(parsed.doneAt)}`,
+        );
+      } else {
+        continuing.push(
+          `${parsed.description} — ${parsed.duration} ${t("minutes")}`,
+        );
+      }
+    }
+    const notes = String(currentJournal().notes || "").trim();
+    const date = formatDateHeading(state.selectedDate);
+    const section = (title, items) =>
+      `${title}\n${items.length ? items.map((item) => `• ${item}`).join("\n") : `• ${t("summaryNone")}`}`;
+    const plainText = [
+      `Nautilus — ${t("summaryTitle")}`,
+      date,
+      "",
+      section(t("summaryCompleted"), completed),
+      "",
+      section(t("summaryContinue"), continuing),
+      "",
+      `${t("summaryNotes")}\n${notes || t("summaryNone")}`,
+    ].join("\n");
+    return { date, completed, continuing, notes, plainText };
+  }
+
+  function escapeSummaryHtml(value) {
+    return String(value)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function blobToDataUrl(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.addEventListener("load", () => resolve(reader.result), { once: true });
+      reader.addEventListener("error", () => reject(reader.error), { once: true });
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function loadImage(source) {
+    return new Promise((resolve, reject) => {
+      const image = new Image();
+      image.addEventListener("load", () => resolve(image), { once: true });
+      image.addEventListener("error", reject, { once: true });
+      image.src = source;
+    });
+  }
+
+  async function exportedSpiralImage() {
+    const original = document.getElementById("spiral");
+    const clone = original.cloneNode(true);
+    clone.setAttribute("xmlns", SVG_NS);
+    clone.setAttribute("width", "680");
+    clone.setAttribute("height", "620");
+    const style = document.createElementNS(SVG_NS, "style");
+    style.textContent = `
+      .hour-ring{fill:none;stroke:#d9d8d1;stroke-width:1}
+      .hour-tick{fill:#737f7a;font:600 10px ui-monospace,monospace}
+      .slice{stroke:#fff;stroke-width:1.4}
+      .free-slice{fill:#f7f5ef;stroke:#e2e0d9;stroke-width:.75}
+      .task-slice{fill:#4e8ccf}.event-slice{fill:#efc94f}
+      .urgent-slice{fill:#db5b52}.done-slice{fill:#cfd3d0}
+      .progress-slice{fill:#2e6da9}.urgent-progress{fill:#ae3d36}
+      .label-line{fill:none;stroke:#a8aca8;stroke-width:.8}
+      .slice-label{fill:#304641;font:650 11px Inter,sans-serif}
+      .slice-time{fill:#7e8984;font:8.5px ui-monospace,monospace}
+      .now-hand{stroke:#cc3f39;stroke-linecap:round;stroke-width:2}
+      .now-dot{fill:#cc3f39;stroke:#fff;stroke-width:2}
+      .center-disc{fill:#fffdf8;stroke:#deddd6;stroke-width:1}
+      .center-time{fill:#162522;font:650 18px serif;text-anchor:middle}
+    `;
+    clone.prepend(style);
+    const source = URL.createObjectURL(
+      new Blob([new XMLSerializer().serializeToString(clone)], {
+        type: "image/svg+xml;charset=utf-8",
+      }),
+    );
+    try {
+      const image = await loadImage(source);
+      return {
+        image,
+        release() {
+          URL.revokeObjectURL(source);
+        },
+      };
+    } catch (error) {
+      URL.revokeObjectURL(source);
+      throw error;
+    }
+  }
+
+  function wrapCanvasText(context, text, maxWidth) {
+    const lines = [];
+    for (const paragraph of String(text).split(/\r?\n/)) {
+      if (!paragraph) {
+        lines.push("");
+        continue;
+      }
+      let line = "";
+      for (const character of paragraph) {
+        const candidate = line + character;
+        if (line && context.measureText(candidate).width > maxWidth) {
+          lines.push(line.trimEnd());
+          line = character.trimStart();
+        } else {
+          line = candidate;
+        }
+      }
+      lines.push(line);
+    }
+    return lines;
+  }
+
+  function canvasToBlob(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob(
+        (blob) => (blob ? resolve(blob) : reject(new Error("Canvas export failed"))),
+        "image/png",
+      );
+    });
+  }
+
+  async function createSummaryPng(summary) {
+    const width = 1200;
+    const sidePadding = 70;
+    const contentWidth = width - sidePadding * 2;
+    const scratch = document.createElement("canvas").getContext("2d");
+    scratch.font = '30px Inter, "Noto Sans TC", sans-serif';
+    const sections = [
+      {
+        title: t("summaryCompleted"),
+        lines: summary.completed.length ? summary.completed : [t("summaryNone")],
+      },
+      {
+        title: t("summaryContinue"),
+        lines: summary.continuing.length ? summary.continuing : [t("summaryNone")],
+      },
+      {
+        title: t("summaryNotes"),
+        lines: [summary.notes || t("summaryNone")],
+      },
+    ].map((section) => ({
+      ...section,
+      wrapped: section.lines.flatMap((line) =>
+        wrapCanvasText(scratch, `• ${line}`, contentWidth - 20),
+      ),
+    }));
+    const textHeight = sections.reduce(
+      (sum, section) => sum + 58 + Math.max(1, section.wrapped.length) * 42 + 28,
+      0,
+    );
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = 820 + textHeight;
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#f7f4ed";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+
+    context.fillStyle = "#15302b";
+    context.font = '700 48px Iowan Old Style, "Noto Serif TC", serif';
+    context.fillText(`Nautilus — ${t("summaryTitle")}`, sidePadding, 76);
+    context.fillStyle = "#6d7a75";
+    context.font = '600 27px Inter, "Noto Sans TC", sans-serif';
+    context.fillText(summary.date, sidePadding, 120);
+
+    try {
+      const spiral = await exportedSpiralImage();
+      try {
+        context.drawImage(spiral.image, 260, 142, 680, 620);
+      } finally {
+        spiral.release();
+      }
+    } catch (error) {
+      console.warn("Nautilus could not render the spiral into the summary.", error);
+    }
+
+    let y = 825;
+    for (const section of sections) {
+      context.fillStyle = "#0d6f69";
+      context.font = '700 34px Inter, "Noto Sans TC", sans-serif';
+      context.fillText(section.title, sidePadding, y);
+      y += 50;
+      context.fillStyle = "#243b36";
+      context.font = '30px Inter, "Noto Sans TC", sans-serif';
+      for (const line of section.wrapped) {
+        context.fillText(line, sidePadding + 8, y);
+        y += 42;
+      }
+      y += 28;
+    }
+    context.fillStyle = "#87908c";
+    context.font = '22px Inter, "Noto Sans TC", sans-serif';
+    context.fillText("Created with Nautilus · Local-first day planner", sidePadding, canvas.height - 34);
+    return canvasToBlob(canvas);
+  }
+
+  function summaryHtml(summary, imageDataUrl) {
+    const list = (items) =>
+      `<ul>${(items.length ? items : [t("summaryNone")])
+        .map((item) => `<li>${escapeSummaryHtml(item)}</li>`)
+        .join("")}</ul>`;
+    return (
+      `<article style="max-width:760px;font-family:Arial,sans-serif;color:#15302b">` +
+      `<h1>Nautilus — ${escapeSummaryHtml(t("summaryTitle"))}</h1>` +
+      `<p>${escapeSummaryHtml(summary.date)}</p>` +
+      `<img src="${imageDataUrl}" alt="${escapeSummaryHtml(t("summaryTitle"))}" ` +
+      `style="max-width:100%;height:auto">` +
+      `<h2>${escapeSummaryHtml(t("summaryCompleted"))}</h2>${list(summary.completed)}` +
+      `<h2>${escapeSummaryHtml(t("summaryContinue"))}</h2>${list(summary.continuing)}` +
+      `<h2>${escapeSummaryHtml(t("summaryNotes"))}</h2>` +
+      `<p style="white-space:pre-wrap">${escapeSummaryHtml(summary.notes || t("summaryNone"))}</p>` +
+      `</article>`
+    );
+  }
+
+  async function requestClipboardWritePermission() {
+    if (
+      location.protocol !== "chrome-extension:" ||
+      !globalThis.chrome?.permissions
+    ) {
+      return true;
+    }
+    const permission = { permissions: ["clipboardWrite"] };
+    if (await chrome.permissions.contains(permission)) return true;
+    return chrome.permissions.request(permission);
+  }
+
+  function legacyCopyText(text) {
+    const textarea = document.createElement("textarea");
+    textarea.value = text;
+    textarea.style.position = "fixed";
+    textarea.style.opacity = "0";
+    document.body.append(textarea);
+    textarea.select();
+    const copied = document.execCommand("copy");
+    textarea.remove();
+    return copied;
+  }
+
+  async function copyEndOfDaySummary() {
+    const button = document.getElementById("copy-summary");
+    const label = document.getElementById("copy-summary-label");
+    const summary = buildDaySummary();
+    button.disabled = true;
+    label.textContent = t("preparingSummary");
+    const pngPromise = createSummaryPng(summary);
+    try {
+      const permissionGranted = await requestClipboardWritePermission();
+      if (!permissionGranted) throw new Error("Clipboard permission was not granted");
+      if (!navigator.clipboard?.write || typeof ClipboardItem === "undefined") {
+        throw new Error("Rich clipboard is unavailable");
+      }
+      const htmlPromise = pngPromise.then(async (png) =>
+        new Blob([summaryHtml(summary, await blobToDataUrl(png))], {
+          type: "text/html",
+        }),
+      );
+      await navigator.clipboard.write([
+        new ClipboardItem({
+          "text/plain": new Blob([summary.plainText], { type: "text/plain" }),
+          "text/html": htmlPromise,
+          "image/png": pngPromise,
+        }),
+      ]);
+      showToast(t("summaryCopied"));
+    } catch (error) {
+      console.warn("Nautilus could not write the rich summary to the clipboard.", error);
+      let copied = false;
+      try {
+        copied = navigator.clipboard?.writeText
+          ? Boolean(await navigator.clipboard.writeText(summary.plainText).then(() => true))
+          : legacyCopyText(summary.plainText);
+      } catch {
+        copied = legacyCopyText(summary.plainText);
+      }
+      const png = await pngPromise;
+      downloadBlob(png, `nautilus-summary-${state.selectedDate}.png`);
+      showToast(t(copied ? "summaryFallback" : "summaryCopyFailed"));
+    } finally {
+      button.disabled = false;
+      label.textContent = t("copySummary");
+    }
   }
 
   function exportBackup() {
@@ -1543,6 +1882,11 @@
 
   function bindEvents() {
     document.getElementById("add-block").addEventListener("click", () => addBlock());
+    document.getElementById("work-notes-input").addEventListener("input", (event) => {
+      currentJournal().notes = event.currentTarget.value;
+      saveState();
+    });
+    document.getElementById("copy-summary").addEventListener("click", copyEndOfDaySummary);
     document.getElementById("settings-button").addEventListener("click", openSettings);
     document.getElementById("mobile-settings-button").addEventListener("click", openSettings);
     document.getElementById("close-settings").addEventListener("click", closeSettings);

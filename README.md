@@ -24,7 +24,9 @@ supports JSON backup/restore, and follows the system light/dark theme. It
 automatically supports English, Traditional Chinese, Japanese, Korean, and Thai
 from the browser language, with a manual language selector in settings. Its
 typography, controls, spacing, and spiral also scale for high-resolution
-displays.
+displays. Per-day work notes stay outside the schedule, and the end-of-day
+summary button copies a shareable spiral image plus text lists of completed and
+continuing work.
 
 <img width="1229" height="904" alt="image" src="https://github.com/user-attachments/assets/037b3a5e-0bbb-48d8-ac05-68f38470b1f4" />
 

@@ -149,6 +149,20 @@
   margin-top: 12px;
 }
 
+.extension-shell .work-notes {
+  margin-top: 16px;
+}
+
+.extension-shell .work-notes-heading {
+  display: block;
+}
+
+.extension-shell .copy-summary {
+  width: 100%;
+  justify-content: center;
+  margin-top: 10px;
+}
+
 .extension-shell .site-credit,
 .extension-shell .edition-nav {
   font-size: 10px;

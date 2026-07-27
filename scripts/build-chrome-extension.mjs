@@ -70,7 +70,10 @@ html = html
     '<section class="visual-panel" aria-labelledby="now-label">',
     '<section class="visual-panel" id="spiral-visual-panel" role="tabpanel" aria-labelledby="spiral-tab">',
   )
-  .replace('          <footer class="site-credit" id="site-credit">', `${agenda}          <footer class="site-credit" id="site-credit">`);
+  .replace(
+    '          <section class="work-notes" aria-labelledby="work-notes-title">',
+    `${agenda}          <section class="work-notes" aria-labelledby="work-notes-title">`,
+  );
 html = html.replace(/[ \t]+$/gm, "");
 
 await writeFile(path.join(extensionDirectory, "sidepanel.html"), html);

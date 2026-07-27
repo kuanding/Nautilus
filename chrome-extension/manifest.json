@@ -2,10 +2,13 @@
   "manifest_version": 3,
   "name": "Nautilus Side Panel",
   "description": "A local-first spiral day planner in the Chrome side panel.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "minimum_chrome_version": "114",
   "permissions": [
     "sidePanel"
+  ],
+  "optional_permissions": [
+    "clipboardWrite"
   ],
   "background": {
     "service_worker": "service-worker.js"

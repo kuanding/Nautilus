@@ -26,6 +26,9 @@ Other editions / 其他版本：
 - Durations, progress, urgent markers, completion timestamps, and overflow
   warnings.
 - One journal per date with automatic carry-over of unfinished flexible tasks.
+- Per-day work notes that stay outside the schedule.
+- A rich end-of-day summary containing the spiral image, completed work,
+  continuing work, and notes for pasting into email, notes, or chat.
 - Browser `localStorage` persistence and JSON backup/restore.
 - Markdown and plain-text import.
 - Responsive desktop/mobile layouts.
@@ -113,12 +116,14 @@ the original author. The repository is distributed under the
 - 彈性任務會避開固定事件，並依照現在時間自動往後順延。
 - 支援時長、進度、緊急標記、完成時間戳與當日容量警告。
 - 每個日期都有獨立日誌，隔日自動延續未完成的彈性任務。
+- 每日工作筆記會獨立保存，不佔用時間表。
+- 收工摘要包含螺旋圖片、已完成、需繼續與工作筆記，可貼到郵件或其他工具。
 - 使用瀏覽器 `localStorage` 自動儲存，並支援完整 JSON 備份與還原。
 - 可匯入 Markdown 與純文字。
 - 桌面與手機響應式介面。
 - 跟隨系統、淺色及深色主題。
 - 依瀏覽器語言自動支援英文、繁體中文、日文、韓文及泰文，也可手動覆寫。
-- 高解析度與超寬螢幕會自動放大字體、控制項、間距及螺旋圖。
+- 高解析度與超寬螢幕會連續調整字體、控制項、間距、螺旋圖及標籤大小。
 
 ### 區塊語法
 
