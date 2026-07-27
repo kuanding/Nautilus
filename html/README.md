@@ -11,6 +11,12 @@ dependency.
 Nautilus Static 是完全在瀏覽器中執行的 local-first 螺旋日計畫工具，不需要後端、
 帳號、建置步驟或第三方 runtime。
 
+Other editions / 其他版本：
+
+- [Chrome side panel / Chrome 側邊欄版](../chrome-extension/README.md)
+- [Logseq plugin / Logseq 外掛](../README.md)
+- [Original Roam project / 原始 Roam 專案](https://github.com/tombarys/roam-depot-nautilus)
+
 ## English
 
 ### Features

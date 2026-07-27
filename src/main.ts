@@ -181,6 +181,24 @@ function escapeHtml(s: string): string {
     .replace(/"/g, "&quot;");
 }
 
+function editionsFooter(): string {
+  return (
+    `<nav aria-label="Other Nautilus editions" ` +
+    `style="display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;` +
+    `margin:6px 8px 2px;color:var(--ls-secondary-text-color,#7b8581);` +
+    `font:11px Inter,sans-serif">` +
+    `<span>Also available:</span>` +
+    `<a href="https://kuanding.github.io/Nautilus/" target="_blank" ` +
+    `rel="noopener noreferrer" style="color:var(--ls-link-text-color,#0d6f69)">` +
+    `Web app</a>` +
+    `<span aria-hidden="true">·</span>` +
+    `<a href="https://github.com/kuanding/Nautilus/tree/main/chrome-extension" ` +
+    `target="_blank" rel="noopener noreferrer" ` +
+    `style="color:var(--ls-link-text-color,#0d6f69)">Chrome side panel</a>` +
+    `</nav>`
+  );
+}
+
 // ---------- main render ----------
 
 interface BuiltUI {
@@ -228,7 +246,8 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
     return {
       html:
         `<div style="color:gray;font:13px Inter,sans-serif;padding:6px">` +
-        `Nautilus: add tasks &amp; events as <b>child blocks</b> of this block.</div>`,
+        `Nautilus: add tasks &amp; events as <b>child blocks</b> of this block.</div>` +
+        editionsFooter(),
       trackedUuids,
       trackedEntityIds,
     };
@@ -277,7 +296,9 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
       : "";
 
   return {
-    html: `<div class="nautilus-container">${svg}<div>${btn}</div>${overflow}</div>`,
+    html:
+      `<div class="nautilus-container">${svg}<div>${btn}</div>${overflow}` +
+      `${editionsFooter()}</div>`,
     trackedUuids,
     trackedEntityIds,
   };

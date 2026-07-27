@@ -42,6 +42,13 @@
       historyView: "Viewing a past journal",
       interaction:
         "Click a task on the spiral to add 10% progress. Drag blocks on the left to reprioritize.",
+      blocksTab: "Blocks",
+      spiralTab: "Spiral",
+      agendaTitle: "Schedule",
+      otherEditions: "Also available",
+      webAppEdition: "Web app",
+      logseqEdition: "Logseq plugin",
+      chromeEdition: "Chrome side panel",
       creditHtml:
         'Original concept by <a href="https://github.com/tombarys/roam-depot-nautilus" target="_blank" rel="noopener">Tom Barys</a><span aria-hidden="true">·</span>Static &amp; Logseq adaptation by <a href="https://github.com/kuanding" target="_blank" rel="noopener">Mick Huang</a>',
       preferences: "PREFERENCES",
@@ -132,6 +139,13 @@
       nextTask: "下一項：{task}",
       historyView: "正在查看歷史日誌",
       interaction: "點擊螺旋上的任務可增加 10% 進度；拖曳左側區塊即可重排優先順序。",
+      blocksTab: "區塊",
+      spiralTab: "螺旋",
+      agendaTitle: "今日排程",
+      otherEditions: "其他版本",
+      webAppEdition: "網頁版",
+      logseqEdition: "Logseq 外掛",
+      chromeEdition: "Chrome 側邊欄",
       creditHtml:
         '原始概念：<a href="https://github.com/tombarys/roam-depot-nautilus" target="_blank" rel="noopener">Tom Barys</a><span aria-hidden="true">·</span>靜態版與 Logseq 改作：<a href="https://github.com/kuanding" target="_blank" rel="noopener">Mick Huang</a>',
       preferences: "偏好設定",
@@ -223,6 +237,13 @@
       historyView: "過去の日誌を表示中",
       interaction:
         "スパイラル上のタスクをクリックすると進捗が 10% 増えます。左のブロックをドラッグして優先順位を変更できます。",
+      blocksTab: "ブロック",
+      spiralTab: "スパイラル",
+      agendaTitle: "スケジュール",
+      otherEditions: "他のバージョン",
+      webAppEdition: "ウェブアプリ",
+      logseqEdition: "Logseq プラグイン",
+      chromeEdition: "Chrome サイドパネル",
       creditHtml:
         '原案：<a href="https://github.com/tombarys/roam-depot-nautilus" target="_blank" rel="noopener">Tom Barys</a><span aria-hidden="true">·</span>静的版・Logseq 対応：<a href="https://github.com/kuanding" target="_blank" rel="noopener">Mick Huang</a>',
       preferences: "環境設定",
@@ -314,6 +335,13 @@
       historyView: "지난 일지를 보는 중",
       interaction:
         "나선의 작업을 클릭하면 진행률이 10% 증가합니다. 왼쪽 블록을 끌어 우선순위를 바꾸세요.",
+      blocksTab: "블록",
+      spiralTab: "나선",
+      agendaTitle: "일정",
+      otherEditions: "다른 버전",
+      webAppEdition: "웹 앱",
+      logseqEdition: "Logseq 플러그인",
+      chromeEdition: "Chrome 사이드 패널",
       creditHtml:
         '원작 구상: <a href="https://github.com/tombarys/roam-depot-nautilus" target="_blank" rel="noopener">Tom Barys</a><span aria-hidden="true">·</span>정적 웹·Logseq 각색: <a href="https://github.com/kuanding" target="_blank" rel="noopener">Mick Huang</a>',
       preferences: "환경 설정",
@@ -405,6 +433,13 @@
       historyView: "กำลังดูบันทึกย้อนหลัง",
       interaction:
         "คลิกงานบนเกลียวเพื่อเพิ่มความคืบหน้า 10% ลากบล็อกด้านซ้ายเพื่อจัดลำดับใหม่",
+      blocksTab: "บล็อก",
+      spiralTab: "เกลียว",
+      agendaTitle: "ตารางเวลา",
+      otherEditions: "เวอร์ชันอื่น",
+      webAppEdition: "เว็บแอป",
+      logseqEdition: "ปลั๊กอิน Logseq",
+      chromeEdition: "แผงด้านข้าง Chrome",
       creditHtml:
         'แนวคิดต้นฉบับโดย <a href="https://github.com/tombarys/roam-depot-nautilus" target="_blank" rel="noopener">Tom Barys</a><span aria-hidden="true">·</span>เวอร์ชันเว็บและ Logseq โดย <a href="https://github.com/kuanding" target="_blank" rel="noopener">Mick Huang</a>',
       preferences: "การตั้งค่า",

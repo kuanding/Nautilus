@@ -4,10 +4,19 @@
 
 A stress-free **spiral day planner** for Logseq.
 
-## Browser version
+## Editions
 
-Use the standalone, mobile-friendly web app at
-**<https://kuanding.github.io/Nautilus/>**.
+| Edition | Open or install |
+| --- | --- |
+| Logseq plugin | This repository; see [Install](#install) |
+| Static web app | [Open Nautilus on GitHub Pages](https://kuanding.github.io/Nautilus/) |
+| Chrome side panel | [Load the `chrome-extension` folder](./chrome-extension/README.md) |
+
+Every edition links to the other available versions. The original concept is
+Tom Barys's
+[Nautilus for Roam Research](https://github.com/tombarys/roam-depot-nautilus).
+
+### Static web app
 
 Its source is in [`html/`](./html). It runs without a backend, saves each
 user's journals to browser storage, carries unfinished tasks into the next day,
@@ -126,6 +135,7 @@ Macro arguments override these per-instance, in order:
 ```bash
 npm install        # install build dependencies
 npm run build      # bundle src -> dist/main.js and sync logseq-unpacked
+npm run build:chrome # sync the web core and icons into chrome-extension
 npm run release    # create release/logseq-nautilus for end users
 npm test           # run core parsing and scheduling tests
 npm run watch      # rebuild on change

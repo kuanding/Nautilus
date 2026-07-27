@@ -19,6 +19,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   links for original creator Tom Barys and maintainer Mick Huang.
 - Automatic browser-language localization for English, Traditional Chinese,
   Japanese, Korean, and Thai, with a persistent manual override.
+- Chrome 114+ Manifest V3 side-panel edition under `chrome-extension/`, with
+  compact Blocks/Spiral tabs, a clickable schedule list, browser-local
+  persistence, responsive styling, and only the `sidePanel` permission.
+- Cross-edition navigation in the Logseq renderer, static web app, Chrome side
+  panel, and bilingual documentation.
+- Reproducible Chrome extension assembly and PNG icon generation through
+  `npm run build:chrome`.
 
 ### Changed
 

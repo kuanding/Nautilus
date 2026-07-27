@@ -2,10 +2,18 @@
 
 Nautilus 是一個給 Logseq 用的螺旋時鐘日計畫工具。
 
-## 瀏覽器版本
+## 版本
 
-可直接使用支援手機的獨立網頁版：
-**<https://kuanding.github.io/Nautilus/>**。
+| 版本 | 開啟或安裝 |
+| --- | --- |
+| Logseq 外掛 | 此 repository；請參考下方安裝說明 |
+| 靜態網頁版 | [在 GitHub Pages 開啟 Nautilus](https://kuanding.github.io/Nautilus/) |
+| Chrome 側邊欄版 | [載入 `chrome-extension` 資料夾](./chrome-extension/README.md) |
+
+三個版本的介面都會告知使用者其他可用版本。最初概念來自 Tom Barys 的
+[Nautilus for Roam Research](https://github.com/tombarys/roam-depot-nautilus)。
+
+### 靜態網頁版
 
 原始碼位於 [`html/`](./html)。網頁版不需要後端，會將每位使用者的日誌
 儲存在自己的瀏覽器、隔日延續未完成任務、支援 JSON 備份／還原，並可跟隨
@@ -293,6 +301,7 @@ TODO 任務 30m
 
 ```bash
 npm run build      # 打包 src -> dist/main.js，並同步 logseq-unpacked
+npm run build:chrome # 將共用網頁核心與圖示同步至 chrome-extension
 npm run release    # 產生給一般使用者直接載入的 release/logseq-nautilus
 npm test           # 執行核心解析與排程測試
 npm run watch      # 開發時持續重建

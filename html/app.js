@@ -112,6 +112,9 @@
       "legend-done": "completed",
       "now-label": "nowLabel",
       "interaction-note": "interaction",
+      "other-editions-label": "otherEditions",
+      "logseq-edition-link": "logseqEdition",
+      "chrome-edition-link": "chromeEdition",
       "preferences-label": "preferences",
       "settings-title": "settingsTitle",
       "drawer-import": "importRestore",
@@ -154,6 +157,11 @@
     setAttribute("block-list", "aria-label", "blockListAria");
     const dateSrLabel = document.querySelector(".date-nav .sr-only");
     if (dateSrLabel) dateSrLabel.textContent = t("chooseDate");
+    document.dispatchEvent(
+      new CustomEvent("nautilus:locale-changed", {
+        detail: { locale: activeLocale },
+      }),
+    );
   }
 
   function createId() {

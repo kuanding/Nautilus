@@ -1,0 +1,238 @@
+.extension-shell {
+  min-width: 320px;
+}
+
+.extension-shell .topbar {
+  min-height: 58px;
+  padding: 8px 12px;
+}
+
+.extension-shell .brand-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.extension-shell .brand-mark svg {
+  width: 25px;
+}
+
+.extension-shell .brand strong {
+  font-size: 19px;
+}
+
+.extension-shell .brand small,
+.extension-shell .topbar-actions .button,
+.extension-shell #settings-button {
+  display: none;
+}
+
+.extension-shell .mobile-settings-button {
+  display: grid !important;
+}
+
+.panel-tabs {
+  position: sticky;
+  z-index: 19;
+  top: 58px;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 4px;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--canvas) 91%, transparent);
+  backdrop-filter: blur(18px);
+}
+
+.panel-tab {
+  min-height: 38px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 750;
+}
+
+.panel-tab[aria-selected="true"] {
+  color: var(--teal);
+  background: var(--teal-soft);
+}
+
+.extension-shell .workspace {
+  display: block;
+}
+
+.extension-shell .editor-panel,
+.extension-shell .visual-panel {
+  min-height: calc(100vh - 111px);
+  padding: 25px 16px 38px;
+  border: 0;
+}
+
+.extension-shell[data-panel-view="blocks"] .visual-panel,
+.extension-shell[data-panel-view="spiral"] .editor-panel {
+  display: none;
+}
+
+.extension-shell .page-heading {
+  display: block;
+}
+
+.extension-shell .date-nav {
+  flex-wrap: wrap;
+}
+
+.extension-shell #page-title {
+  margin-top: 22px;
+  font-size: clamp(34px, 11vw, 48px);
+}
+
+.extension-shell .save-state {
+  margin-top: 11px;
+}
+
+.extension-shell .syntax-card {
+  width: 100%;
+  margin-top: 22px;
+}
+
+.extension-shell .block-row {
+  grid-template-columns: 18px 20px minmax(0, 1fr);
+  gap: 5px;
+  margin-left: calc(min(var(--indent), 2) * 14px);
+}
+
+.extension-shell .drag-handle {
+  width: 18px;
+  opacity: 0.58;
+}
+
+.extension-shell .block-meta {
+  display: none;
+}
+
+.extension-shell .add-block {
+  margin-left: 36px;
+}
+
+.extension-shell .visual-heading {
+  align-items: flex-end;
+}
+
+.extension-shell .spiral-wrap {
+  width: calc(100% + 20px);
+  min-height: auto;
+  margin-left: -10px;
+}
+
+.extension-shell .spiral {
+  max-height: min(62vh, 520px);
+}
+
+.extension-shell .slice-label,
+.extension-shell .slice-time,
+.extension-shell .label-line,
+.extension-shell .hour-tick {
+  display: none;
+}
+
+.extension-shell .legend {
+  gap: 7px 12px;
+  margin-top: -10px;
+}
+
+.extension-shell .interaction-note {
+  margin-top: 12px;
+}
+
+.extension-shell .site-credit,
+.extension-shell .edition-nav {
+  font-size: 10px;
+}
+
+.extension-shell .edition-nav {
+  padding-bottom: 18px;
+}
+
+.panel-agenda {
+  max-width: 520px;
+  margin: 16px auto 0;
+}
+
+.panel-agenda h3 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 10px;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+}
+
+.panel-agenda-list {
+  display: grid;
+  gap: 7px;
+}
+
+.panel-agenda-item {
+  display: grid;
+  grid-template-columns: 9px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: 11px;
+  color: var(--ink);
+  background: var(--paper-strong);
+  text-align: left;
+}
+
+button.panel-agenda-item:hover {
+  border-color: var(--teal);
+}
+
+.panel-agenda-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--blue);
+}
+
+.panel-agenda-item.event .panel-agenda-dot {
+  background: var(--yellow);
+}
+
+.panel-agenda-item.urgent .panel-agenda-dot {
+  background: var(--red);
+}
+
+.panel-agenda-item.done .panel-agenda-dot {
+  background: var(--grey);
+}
+
+.panel-agenda-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.panel-agenda-time {
+  color: var(--muted);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 10px;
+}
+
+@media (max-width: 360px) {
+  .extension-shell .editor-panel,
+  .extension-shell .visual-panel {
+    padding-right: 12px;
+    padding-left: 12px;
+  }
+
+  .extension-shell .block-row {
+    margin-left: calc(min(var(--indent), 1) * 10px);
+  }
+}

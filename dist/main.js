@@ -4065,6 +4065,9 @@
   function escapeHtml(s) {
     return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   }
+  function editionsFooter() {
+    return `<nav aria-label="Other Nautilus editions" style="display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;margin:6px 8px 2px;color:var(--ls-secondary-text-color,#7b8581);font:11px Inter,sans-serif"><span>Also available:</span><a href="https://kuanding.github.io/Nautilus/" target="_blank" rel="noopener noreferrer" style="color:var(--ls-link-text-color,#0d6f69)">Web app</a><span aria-hidden="true">\xB7</span><a href="https://github.com/kuanding/Nautilus/tree/main/chrome-extension" target="_blank" rel="noopener noreferrer" style="color:var(--ls-link-text-color,#0d6f69)">Chrome side panel</a></nav>`;
+  }
   async function buildUI(uuid, args, showDone) {
     var _a;
     const settings = argsToSettings(args);
@@ -4094,7 +4097,7 @@
     const [events, doneTodos, overflowTodos] = populateEvents(rows, planFromTime, settings);
     if (rows.length === 0) {
       return {
-        html: `<div style="color:gray;font:13px Inter,sans-serif;padding:6px">Nautilus: add tasks &amp; events as <b>child blocks</b> of this block.</div>`,
+        html: `<div style="color:gray;font:13px Inter,sans-serif;padding:6px">Nautilus: add tasks &amp; events as <b>child blocks</b> of this block.</div>` + editionsFooter(),
         trackedUuids,
         trackedEntityIds
       };
@@ -4118,7 +4121,7 @@
     const cutoff = minutesToTime(settings.workdayEnd);
     const overflow = overflowTodos.length > 0 ? `<div role="status" style="margin:0 8px 8px;padding:6px 9px;border-radius:6px;background:rgba(234,15,15,.08);color:#b94a48;font:12px Inter,sans-serif"><strong>${overflowTodos.length} task${overflowTodos.length === 1 ? "" : "s"} (${overflowMinutes} min) do not fit before ${cutoff}.</strong> Reorder or shorten them.<div style="margin-top:3px;opacity:.9">${overflowPreview}${moreOverflow ? ` \xB7 +${moreOverflow} more` : ""}</div></div>` : "";
     return {
-      html: `<div class="nautilus-container">${svg}<div>${btn}</div>${overflow}</div>`,
+      html: `<div class="nautilus-container">${svg}<div>${btn}</div>${overflow}${editionsFooter()}</div>`,
       trackedUuids,
       trackedEntityIds
     };
