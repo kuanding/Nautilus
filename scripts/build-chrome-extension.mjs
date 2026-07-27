@@ -63,11 +63,11 @@ html = html
   .replace("<body>", '<body class="extension-shell" data-panel-view="blocks">')
   .replace('<main class="workspace">', `${tabBar}\n      <main class="workspace">`)
   .replace(
-    '<section class="editor-panel" aria-labelledby="page-title">',
+    '<section class="editor-panel" aria-labelledby="page-date-heading">',
     '<section class="editor-panel" id="block-editor-panel" role="tabpanel" aria-labelledby="blocks-tab">',
   )
   .replace(
-    '<section class="visual-panel" aria-labelledby="spiral-title">',
+    '<section class="visual-panel" aria-labelledby="now-label">',
     '<section class="visual-panel" id="spiral-visual-panel" role="tabpanel" aria-labelledby="spiral-tab">',
   )
   .replace('          <footer class="site-credit" id="site-credit">', `${agenda}          <footer class="site-credit" id="site-credit">`);

@@ -155,6 +155,9 @@
       : localStorage.getItem(VIEW_KEY) || "blocks",
     false,
   );
+  if (supportedViews.has(linkedView)) {
+    window.addEventListener("load", () => window.scrollTo({ top: 0 }), { once: true });
+  }
   applyPanelTranslations();
   queueAgendaRender();
 })();

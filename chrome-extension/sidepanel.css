@@ -83,9 +83,12 @@
   flex-wrap: wrap;
 }
 
-.extension-shell #page-title {
+.extension-shell #page-date-heading {
+  max-width: 100%;
   margin-top: 22px;
-  font-size: clamp(34px, 11vw, 48px);
+  overflow-wrap: anywhere;
+  font-size: clamp(30px, 8vw, 40px);
+  text-wrap: balance;
 }
 
 .extension-shell .save-state {
@@ -98,7 +101,7 @@
 }
 
 .extension-shell .block-row {
-  grid-template-columns: 18px 20px minmax(0, 1fr);
+  grid-template-columns: 18px 20px minmax(0, 1fr) 28px;
   gap: 5px;
   margin-left: calc(min(var(--indent), 2) * 14px);
 }

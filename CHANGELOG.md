@@ -32,6 +32,11 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - The static web interface now scales typography, controls, spacing, and the
   spiral visualization at 1600px and 2600px breakpoints for high-resolution and
   ultrawide displays.
+- The static and Chrome editions now use a localized date-and-weekday heading
+  instead of a journal title, and place the current-task summary above the
+  spiral without a redundant schedule heading.
+- Every browser-edition block now has a direct, touch-friendly delete button;
+  deleting the final block leaves one empty editable row.
 
 ## [0.2.0] - 2026-07-27
 

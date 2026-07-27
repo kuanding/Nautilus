@@ -100,8 +100,6 @@
       "save-state-copy": "saved",
       "add-block-label": "addBlock",
       "overflow-title": "overflowTitle",
-      "live-schedule-label": "liveSchedule",
-      "spiral-title": "spiralTitle",
       "spiral-svg-title": "spiralSvgTitle",
       "spiral-svg-description": "spiralSvgDescription",
       "empty-title": "emptyTitle",
@@ -194,6 +192,15 @@
       month: "long",
       day: "numeric",
       weekday: "short",
+    }).format(dateFromKey(key));
+  }
+
+  function formatDateHeading(key, locale = activeLocale) {
+    return new Intl.DateTimeFormat(locale, {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+      weekday: "long",
     }).format(dateFromKey(key));
   }
 
@@ -704,7 +711,15 @@
       meta.className = "block-meta";
       meta.textContent = blockMeta(parsed);
 
-      row.append(handle, marker, input, meta);
+      const deleteButton = document.createElement("button");
+      deleteButton.type = "button";
+      deleteButton.className = "block-delete";
+      deleteButton.textContent = "×";
+      deleteButton.title = t("deleteBlock");
+      deleteButton.setAttribute("aria-label", t("deleteBlock"));
+      deleteButton.addEventListener("click", () => deleteBlock(block.id));
+
+      row.append(handle, marker, input, meta, deleteButton);
       row.addEventListener("dragstart", handleDragStart);
       row.addEventListener("dragover", handleDragOver);
       row.addEventListener("drop", handleDrop);
@@ -759,9 +774,16 @@
 
   function deleteBlock(id) {
     const blocks = currentJournal().blocks;
-    if (blocks.length === 1) return;
     const index = blocks.findIndex((block) => block.id === id);
     if (index < 0) return;
+    if (blocks.length === 1) {
+      blocks[0].text = "";
+      blocks[0].indent = 0;
+      saveState();
+      renderBlocks(blocks[0].id);
+      renderSchedule();
+      return;
+    }
     blocks.splice(index, 1);
     const next = blocks[Math.min(index, blocks.length - 1)];
     saveState();
@@ -1263,7 +1285,6 @@
     document.getElementById("empty-spiral").hidden = hasContent;
     renderOverflow(schedule.overflow);
     renderNowSummary(schedule.scheduled, now);
-    updateLiveClock();
   }
 
   function renderOverflow(overflow) {
@@ -1315,15 +1336,6 @@
     range.textContent = upcoming ? formatClock(upcoming.start) : "";
   }
 
-  function updateLiveClock() {
-    const now = new Date();
-    document.getElementById("live-clock").textContent = new Intl.DateTimeFormat(activeLocale, {
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    }).format(now);
-  }
-
   function renderPage(focusId = null) {
     const journal = currentJournal();
     if (!journal.titleCustomized) journal.title = defaultJournalTitle(state.selectedDate);
@@ -1331,7 +1343,9 @@
     document.getElementById("date-label").textContent =
       state.selectedDate === localDateKey() ? t("todayShort") : formatDateLabel(state.selectedDate);
     document.getElementById("date-label").hidden = false;
-    document.getElementById("page-title").textContent = journal.title;
+    document.getElementById("page-date-heading").textContent = formatDateHeading(
+      state.selectedDate,
+    );
     document.getElementById("syntax-card").hidden = state.hintDismissed;
     renderBlocks(focusId);
     renderSchedule();
@@ -1560,17 +1574,6 @@
     document.getElementById("journal-date").addEventListener("change", (event) => {
       if (event.target.value) switchJournal(event.target.value, { rollover: false });
     });
-    document.getElementById("page-title").addEventListener("input", (event) => {
-      currentJournal().title = event.currentTarget.textContent.trim() || t("unnamedPlan");
-      currentJournal().titleCustomized = true;
-      saveState();
-    });
-    document.getElementById("page-title").addEventListener("keydown", (event) => {
-      if (event.key === "Enter") {
-        event.preventDefault();
-        document.querySelector(".block-input")?.focus();
-      }
-    });
     document.getElementById("dismiss-hint").addEventListener("click", () => {
       state.hintDismissed = true;
       document.getElementById("syntax-card").hidden = true;
@@ -1640,7 +1643,6 @@
         }
         return;
       }
-      updateLiveClock();
       if (new Date().getSeconds() < 2) renderSchedule();
     }, 1000);
   }

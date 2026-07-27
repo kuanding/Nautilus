@@ -60,7 +60,7 @@
       </header>
 
       <main class="workspace">
-        <section class="editor-panel" aria-labelledby="page-title">
+        <section class="editor-panel" aria-labelledby="page-date-heading">
           <div class="page-heading">
             <div>
               <div class="date-nav">
@@ -80,7 +80,7 @@
                   ⚙
                 </button>
               </div>
-              <h1 id="page-title" contenteditable="true" spellcheck="false">今日計畫</h1>
+              <h1 id="page-date-heading">2026年7月27日 星期一</h1>
             </div>
             <div class="save-state" id="save-state" aria-live="polite">
               <span></span>
@@ -114,13 +114,14 @@
           </div>
         </section>
 
-        <section class="visual-panel" aria-labelledby="spiral-title">
-          <div class="visual-heading">
+        <section class="visual-panel" aria-labelledby="now-label">
+          <div class="now-summary" id="now-summary">
+            <span class="pulse"></span>
             <div>
-              <p class="eyebrow" id="live-schedule-label">LIVE SCHEDULE</p>
-              <h2 id="spiral-title">今日時間螺旋</h2>
+              <small id="now-label">現在進行</small>
+              <strong id="now-task">尚未排入任務</strong>
             </div>
-            <div class="clock" id="live-clock">--:--</div>
+            <time id="now-range"></time>
           </div>
 
           <div class="spiral-wrap">
@@ -147,15 +148,6 @@
             <span><i class="swatch event"></i><b id="legend-event">固定事件</b></span>
             <span><i class="swatch urgent"></i><b id="legend-urgent">緊急</b></span>
             <span><i class="swatch done"></i><b id="legend-done">完成</b></span>
-          </div>
-
-          <div class="now-summary" id="now-summary">
-            <span class="pulse"></span>
-            <div>
-              <small id="now-label">現在進行</small>
-              <strong id="now-task">尚未排入任務</strong>
-            </div>
-            <time id="now-range"></time>
           </div>
 
           <p class="interaction-note" id="interaction-note">

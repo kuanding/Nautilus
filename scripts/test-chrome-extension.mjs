@@ -40,9 +40,16 @@ console.log("✓ keeps the extension's planner core synchronized with the web ed
 const html = await readFile(path.join(extensionDirectory, "sidepanel.html"), "utf8");
 assert.match(html, /class="panel-tabs"/);
 assert.match(html, /id="panel-agenda-list"/);
+assert.match(html, /id="page-date-heading"/);
+assert.doesNotMatch(html, /id="spiral-title"/);
 assert.doesNotMatch(html, /<script[^>]+src=["']https?:/i);
 assert.doesNotMatch(html, /<iframe\b/i);
 console.log("✓ ships local-only side-panel scripts with compact view navigation");
+
+const extensionApp = await readFile(path.join(extensionDirectory, "app.js"), "utf8");
+assert.match(extensionApp, /className = "block-delete"/);
+assert.match(extensionApp, /formatDateHeading/);
+console.log("✓ exposes localized date headings and direct block deletion");
 
 const i18n = require(path.join(root, "html", "translations.js"));
 const expectedKeys = Object.keys(i18n.dictionaries.en).sort();
