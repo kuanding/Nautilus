@@ -15,6 +15,14 @@
   const SCHEDULE_INTERVAL = 10;
   const SVG_NS = "http://www.w3.org/2000/svg";
   const CENTER = { x: 340, y: 302 };
+  const LEGACY_DEFAULT_TITLES = new Set([
+    "今日計畫",
+    "Today's Plan",
+    "今日の予定",
+    "本日の予定",
+    "오늘 계획",
+    "แผนวันนี้",
+  ]);
 
   const DEFAULT_SETTINGS = Object.freeze({
     workdayStart: 8 * 60,
@@ -211,6 +219,7 @@
   function emptyJournal(key, blocks = []) {
     return {
       title: defaultJournalTitle(key),
+      titleCustomized: false,
       blocks,
       createdAt: new Date().toISOString(),
     };
@@ -262,8 +271,14 @@
     if (raw.journals && typeof raw.journals === "object") {
       for (const [key, journal] of Object.entries(raw.journals)) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !journal || typeof journal !== "object") continue;
+        const normalizedTitle =
+          typeof journal.title === "string" ? journal.title : defaultJournalTitle(key);
         next.journals[key] = {
-          title: typeof journal.title === "string" ? journal.title : defaultJournalTitle(key),
+          title: normalizedTitle,
+          titleCustomized:
+            typeof journal.titleCustomized === "boolean"
+              ? journal.titleCustomized
+              : !LEGACY_DEFAULT_TITLES.has(normalizedTitle),
           blocks: Array.isArray(journal.blocks) ? journal.blocks.map(normalizeBlock) : [],
           createdAt: journal.createdAt || new Date().toISOString(),
         };
@@ -1303,6 +1318,7 @@
 
   function renderPage(focusId = null) {
     const journal = currentJournal();
+    if (!journal.titleCustomized) journal.title = defaultJournalTitle(state.selectedDate);
     document.getElementById("journal-date").value = state.selectedDate;
     document.getElementById("date-label").textContent =
       state.selectedDate === localDateKey() ? t("todayShort") : formatDateLabel(state.selectedDate);
@@ -1366,7 +1382,9 @@
 
   function commitSettings() {
     const previousDefaultTitle = defaultJournalTitle(state.selectedDate);
-    const journalUsedDefaultTitle = currentJournal().title === previousDefaultTitle;
+    const journalUsedDefaultTitle =
+      !currentJournal().titleCustomized ||
+      currentJournal().title === previousDefaultTitle;
     const start = timeInputMinutes(
       document.getElementById("workday-start").value,
       state.settings.workdayStart,
@@ -1396,6 +1414,7 @@
     applyTranslations();
     if (journalUsedDefaultTitle) {
       currentJournal().title = defaultJournalTitle(state.selectedDate);
+      currentJournal().titleCustomized = false;
     }
     applyTheme();
     saveState(true);
@@ -1484,6 +1503,7 @@
   function resetCurrentDay() {
     const journal = currentJournal();
     journal.title = defaultJournalTitle(state.selectedDate);
+    journal.titleCustomized = false;
     journal.blocks = cloneSampleBlocks();
     saveState(true);
     renderPage();
@@ -1534,6 +1554,7 @@
     });
     document.getElementById("page-title").addEventListener("input", (event) => {
       currentJournal().title = event.currentTarget.textContent.trim() || t("unnamedPlan");
+      currentJournal().titleCustomized = true;
       saveState();
     });
     document.getElementById("page-title").addEventListener("keydown", (event) => {
