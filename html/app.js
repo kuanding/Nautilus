@@ -1,6 +1,15 @@
 (() => {
   "use strict";
 
+  const I18N =
+    globalThis.NAUTILUS_I18N ||
+    (typeof module !== "undefined" && module.exports
+      ? require("./translations.js")
+      : {
+          supported: ["en"],
+          detectLocale: () => "en",
+          translate: (_locale, key) => key,
+        });
   const STORAGE_KEY = "nautilus-static-v1";
   const STORAGE_VERSION = 1;
   const SCHEDULE_INTERVAL = 10;
@@ -15,6 +24,7 @@
     autoPostpone: true,
     showDone: true,
     theme: "system",
+    language: "system",
   });
 
   const SAMPLE_BLOCKS = Object.freeze([
@@ -34,6 +44,109 @@
   let draggedId = null;
   let pointerDrag = null;
   let observedToday = null;
+  let activeLocale = "en";
+
+  function requestedLocale(settings = state?.settings) {
+    const selected = settings?.language || "system";
+    if (selected !== "system" && I18N.supported.includes(selected)) return selected;
+    const languages =
+      typeof navigator === "undefined"
+        ? ["en"]
+        : navigator.languages?.length
+          ? navigator.languages
+          : [navigator.language];
+    return I18N.detectLocale(languages);
+  }
+
+  function t(key, variables = {}) {
+    return I18N.translate(activeLocale, key, variables);
+  }
+
+  function defaultJournalTitle(key) {
+    return key === localDateKey()
+      ? t("defaultTodayTitle")
+      : t("defaultDateTitle", { date: formatDateLabel(key) });
+  }
+
+  function setText(id, key) {
+    const element = document.getElementById(id);
+    if (element) element.textContent = t(key);
+  }
+
+  function setAttribute(id, attribute, key) {
+    const element = document.getElementById(id);
+    if (element) element.setAttribute(attribute, t(key));
+  }
+
+  function applyTranslations() {
+    if (typeof document === "undefined") return;
+    activeLocale = requestedLocale();
+    document.documentElement.lang = activeLocale;
+    document.title = `Nautilus — ${t("spiralTitle")}`;
+
+    const textMap = {
+      "brand-tagline": "brandTagline",
+      "today-button": "todayButton",
+      "import-button": "importButton",
+      "export-button": "backupButton",
+      "save-state-copy": "saved",
+      "add-block-label": "addBlock",
+      "overflow-title": "overflowTitle",
+      "live-schedule-label": "liveSchedule",
+      "spiral-title": "spiralTitle",
+      "spiral-svg-title": "spiralSvgTitle",
+      "spiral-svg-description": "spiralSvgDescription",
+      "empty-title": "emptyTitle",
+      "empty-copy": "emptyCopy",
+      "legend-task": "flexibleTask",
+      "legend-event": "fixedEvent",
+      "legend-urgent": "urgent",
+      "legend-done": "completed",
+      "now-label": "nowLabel",
+      "interaction-note": "interaction",
+      "preferences-label": "preferences",
+      "settings-title": "settingsTitle",
+      "drawer-import": "importRestore",
+      "drawer-export": "downloadBackup",
+      "workday-start-label": "workdayStart",
+      "workday-end-label": "workdayEnd",
+      "default-duration-label": "defaultDuration",
+      "minutes-label": "minutes",
+      "urgent-tag-label": "urgentMarker",
+      "appearance-label": "appearance",
+      "language-label": "language",
+      "theme-system-option": "themeSystem",
+      "theme-light-option": "themeLight",
+      "theme-dark-option": "themeDark",
+      "language-system-option": "languageSystem",
+      "language-en-option": "languageEnglish",
+      "language-zh-option": "languageTraditionalChinese",
+      "language-ja-option": "languageJapanese",
+      "language-ko-option": "languageKorean",
+      "language-th-option": "languageThai",
+      "auto-postpone-label": "autoPostpone",
+      "auto-postpone-copy": "autoPostponeDescription",
+      "show-done-label": "showDone",
+      "show-done-copy": "showDoneDescription",
+      "reset-data": "resetSample",
+      "save-settings": "finish",
+    };
+    for (const [id, key] of Object.entries(textMap)) setText(id, key);
+
+    document.getElementById("syntax-copy").innerHTML = t("hintHtml");
+    document.getElementById("site-credit").innerHTML = t("creditHtml");
+
+    setAttribute("today-button", "title", "todayButton");
+    setAttribute("settings-button", "aria-label", "settingsAria");
+    setAttribute("mobile-settings-button", "aria-label", "settingsAria");
+    setAttribute("previous-day", "aria-label", "previousDay");
+    setAttribute("next-day", "aria-label", "nextDay");
+    setAttribute("dismiss-hint", "aria-label", "dismissHint");
+    setAttribute("close-settings", "aria-label", "closeSettings");
+    setAttribute("block-list", "aria-label", "blockListAria");
+    const dateSrLabel = document.querySelector(".date-nav .sr-only");
+    if (dateSrLabel) dateSrLabel.textContent = t("chooseDate");
+  }
 
   function createId() {
     if (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function") {
@@ -60,8 +173,8 @@
     return localDateKey(date);
   }
 
-  function formatDateLabel(key) {
-    return new Intl.DateTimeFormat("zh-Hant", {
+  function formatDateLabel(key, locale = activeLocale) {
+    return new Intl.DateTimeFormat(locale, {
       month: "long",
       day: "numeric",
       weekday: "short",
@@ -97,7 +210,7 @@
 
   function emptyJournal(key, blocks = []) {
     return {
-      title: key === localDateKey() ? "今日計畫" : `${formatDateLabel(key)}計畫`,
+      title: defaultJournalTitle(key),
       blocks,
       createdAt: new Date().toISOString(),
     };
@@ -142,12 +255,15 @@
     next.settings.theme = ["system", "light", "dark"].includes(next.settings.theme)
       ? next.settings.theme
       : "system";
+    next.settings.language = ["system", ...I18N.supported].includes(next.settings.language)
+      ? next.settings.language
+      : "system";
 
     if (raw.journals && typeof raw.journals === "object") {
       for (const [key, journal] of Object.entries(raw.journals)) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(key) || !journal || typeof journal !== "object") continue;
         next.journals[key] = {
-          title: typeof journal.title === "string" ? journal.title : `${formatDateLabel(key)}計畫`,
+          title: typeof journal.title === "string" ? journal.title : defaultJournalTitle(key),
           blocks: Array.isArray(journal.blocks) ? journal.blocks.map(normalizeBlock) : [],
           createdAt: journal.createdAt || new Date().toISOString(),
         };
@@ -213,9 +329,10 @@
 
   function saveState(immediate = false) {
     const indicator = document.getElementById("save-state");
+    const indicatorCopy = document.getElementById("save-state-copy");
     if (indicator) {
       indicator.classList.add("saving");
-      indicator.lastChild.textContent = " 儲存中…";
+      indicatorCopy.textContent = t("saving");
     }
     clearTimeout(saveTimer);
 
@@ -224,13 +341,13 @@
         localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
         if (indicator) {
           indicator.classList.remove("saving");
-          indicator.lastChild.textContent = " 已儲存在此瀏覽器";
+          indicatorCopy.textContent = t("saved");
         }
       } catch (error) {
         console.warn("Nautilus could not save browser storage.", error);
         if (indicator) {
           indicator.classList.remove("saving");
-          indicator.lastChild.textContent = " 無法寫入瀏覽器儲存空間";
+          indicatorCopy.textContent = t("storageError");
         }
       }
     };
@@ -496,7 +613,9 @@
     if (parsed.type === "event") {
       return `${formatClock(parsed.start)}–${formatClock(parsed.end)}`;
     }
-    if (parsed.done) return parsed.doneAt == null ? "DONE" : `✓ ${formatClock(parsed.doneAt)}`;
+    if (parsed.done) {
+      return parsed.doneAt == null ? t("completed") : `✓ ${formatClock(parsed.doneAt)}`;
+    }
     if (parsed.progress) return `${parsed.progress}%`;
     return `${parsed.plannedDuration}m`;
   }
@@ -526,8 +645,8 @@
       handle.type = "button";
       handle.className = "drag-handle";
       handle.textContent = "⠿";
-      handle.title = "拖曳排序";
-      handle.setAttribute("aria-label", "拖曳排序");
+      handle.title = t("dragReorder");
+      handle.setAttribute("aria-label", t("dragReorder"));
       handle.addEventListener("pointerdown", (event) => beginPointerDrag(event, block.id));
 
       const marker =
@@ -537,7 +656,7 @@
       marker.className = parsed.type === "task" ? "task-toggle" : "block-bullet";
       if (parsed.type === "task") {
         marker.type = "button";
-        marker.title = parsed.done ? "標記為未完成" : "標記為完成";
+        marker.title = parsed.done ? t("markUndone") : t("markDone");
         marker.setAttribute("aria-label", marker.title);
         marker.addEventListener("click", () => toggleDone(block.id));
       }
@@ -546,9 +665,9 @@
       input.className = "block-input";
       input.rows = 1;
       input.value = block.text;
-      input.placeholder = "寫下一件事…";
+      input.placeholder = t("blockPlaceholder");
       input.dataset.id = block.id;
-      input.setAttribute("aria-label", "區塊內容");
+      input.setAttribute("aria-label", t("blockContent"));
       input.addEventListener("input", () => {
         block.text = input.value;
         resizeTextarea(input);
@@ -830,7 +949,7 @@
     const next = Math.min(100, parsed.progress + 10);
     if (next >= 100) {
       toggleDone(id);
-      showToast("完成！這項任務已留下時間戳記。");
+      showToast(t("completedToast"));
       return;
     }
     const pattern = /(^|\s)d\d{1,3}%(?=$|\s|[),.;])/;
@@ -840,7 +959,7 @@
     saveState();
     renderBlocks(id);
     renderSchedule();
-    showToast(`進度更新為 ${next}%`);
+    showToast(t("progressToast", { progress: next }));
   }
 
   function scheduleRender() {
@@ -939,7 +1058,7 @@
       "data-id": event.id || "",
       tabindex: event.todo && !event.done ? "0" : "-1",
       role: event.todo && !event.done ? "button" : "img",
-      "aria-label": `${event.description}，${formatClock(start)} 到 ${formatClock(end)}`,
+      "aria-label": `${event.description}, ${formatClock(start)}–${formatClock(end)}`,
     });
     const title = svgElement(
       "title",
@@ -1058,7 +1177,7 @@
       svgElement(
         "text",
         { x: CENTER.x, y: CENTER.y - 5, class: "center-copy" },
-        state.selectedDate === localDateKey() ? "CURRENT TIME" : "JOURNAL DATE",
+        state.selectedDate === localDateKey() ? t("currentTime") : t("nowOutsideJournal"),
       ),
       svgElement(
         "text",
@@ -1131,8 +1250,10 @@
     list.replaceChildren();
     if (!overflow.length) return;
     const total = overflow.reduce((sum, event) => sum + event.duration, 0);
-    document.getElementById("overflow-copy").textContent =
-      `${overflow.length} 項、約 ${total} 分鐘尚未排入今日可用時間。`;
+    document.getElementById("overflow-copy").textContent = t("overflowCopy", {
+      count: overflow.length,
+      minutes: total,
+    });
     overflow.forEach((event) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -1155,7 +1276,7 @@
     const task = document.getElementById("now-task");
     const range = document.getElementById("now-range");
     if (state.selectedDate !== localDateKey()) {
-      task.textContent = "正在查看歷史日誌";
+      task.textContent = t("historyView");
       range.textContent = formatDateLabel(state.selectedDate);
       return;
     }
@@ -1165,13 +1286,15 @@
       return;
     }
     const upcoming = events.find((event) => !event.freetime && event.start > now);
-    task.textContent = upcoming ? `下一項：${upcoming.description}` : "目前沒有排定任務";
+    task.textContent = upcoming
+      ? t("nextTask", { task: upcoming.description })
+      : t("noCurrentTask");
     range.textContent = upcoming ? formatClock(upcoming.start) : "";
   }
 
   function updateLiveClock() {
     const now = new Date();
-    document.getElementById("live-clock").textContent = new Intl.DateTimeFormat("zh-Hant", {
+    document.getElementById("live-clock").textContent = new Intl.DateTimeFormat(activeLocale, {
       hour: "2-digit",
       minute: "2-digit",
       hour12: false,
@@ -1182,7 +1305,7 @@
     const journal = currentJournal();
     document.getElementById("journal-date").value = state.selectedDate;
     document.getElementById("date-label").textContent =
-      state.selectedDate === localDateKey() ? "TODAY" : formatDateLabel(state.selectedDate);
+      state.selectedDate === localDateKey() ? t("todayShort") : formatDateLabel(state.selectedDate);
     document.getElementById("date-label").hidden = false;
     document.getElementById("page-title").textContent = journal.title;
     document.getElementById("syntax-card").hidden = state.hintDismissed;
@@ -1196,7 +1319,12 @@
     saveState(true);
     renderPage();
     if (result.carried) {
-      showToast(`已從 ${formatDateLabel(result.sourceKey)} 延續 ${result.carried} 項未完成任務。`);
+      showToast(
+        t("carryToast", {
+          date: formatDateLabel(result.sourceKey),
+          count: result.carried,
+        }),
+      );
     }
   }
 
@@ -1219,6 +1347,7 @@
     document.getElementById("default-duration").value = settings.defaultDuration;
     document.getElementById("urgent-tag").value = settings.urgentTag;
     document.getElementById("theme-mode").value = settings.theme;
+    document.getElementById("language-mode").value = settings.language;
     document.getElementById("auto-postpone").checked = settings.autoPostpone;
     document.getElementById("show-done").checked = settings.showDone;
     drawer.classList.add("open");
@@ -1236,6 +1365,8 @@
   }
 
   function commitSettings() {
+    const previousDefaultTitle = defaultJournalTitle(state.selectedDate);
+    const journalUsedDefaultTitle = currentJournal().title === previousDefaultTitle;
     const start = timeInputMinutes(
       document.getElementById("workday-start").value,
       state.settings.workdayStart,
@@ -1245,7 +1376,7 @@
       state.settings.workdayEnd,
     );
     if (end <= start + 30) {
-      showToast("工作日結束時間必須晚於開始時間至少 30 分鐘。");
+      showToast(t("invalidWorkday"));
       return;
     }
     state.settings = {
@@ -1258,9 +1389,14 @@
       ),
       urgentTag: document.getElementById("urgent-tag").value.trim() || "!!!",
       theme: document.getElementById("theme-mode").value,
+      language: document.getElementById("language-mode").value,
       autoPostpone: document.getElementById("auto-postpone").checked,
       showDone: document.getElementById("show-done").checked,
     };
+    applyTranslations();
+    if (journalUsedDefaultTitle) {
+      currentJournal().title = defaultJournalTitle(state.selectedDate);
+    }
     applyTheme();
     saveState(true);
     renderPage();
@@ -1278,7 +1414,7 @@
       type: "application/json;charset=utf-8",
     });
     downloadBlob(blob, `nautilus-backup-${localDateKey()}.json`);
-    showToast("已備份所有日期與設定。");
+    showToast(t("backupToast"));
   }
 
   function downloadBlob(blob, name) {
@@ -1317,39 +1453,41 @@
         const journalCount = Object.keys(imported.journals).length;
         if (!journalCount) throw new Error("No journals in backup");
         state = imported;
+        activeLocale = requestedLocale(state.settings);
         state.selectedDate = state.journals[localDateKey()]
           ? localDateKey()
           : Object.keys(state.journals).sort().at(-1);
         ensureJournal(state.selectedDate);
+        applyTranslations();
         applyTheme();
         saveState(true);
         renderPage();
-        showToast(`已還原 ${journalCount} 天的 Nautilus 資料。`);
+        showToast(t("restoredBackup", { count: journalCount }));
         return;
       } catch (error) {
         console.warn(error);
-        showToast("這個 JSON 不是有效的 Nautilus 備份。");
+        showToast(t("invalidBackup"));
         return;
       }
     }
     const blocks = parseMarkdown(text);
     if (!blocks.length) {
-      showToast("檔案中沒有可匯入的區塊。");
+      showToast(t("emptyImport"));
       return;
     }
     currentJournal().blocks.push(...blocks);
     saveState(true);
     renderPage(blocks[0].id);
-    showToast(`已加入 ${blocks.length} 個區塊。`);
+    showToast(t("importedBlocks", { count: blocks.length }));
   }
 
   function resetCurrentDay() {
     const journal = currentJournal();
-    journal.title = state.selectedDate === localDateKey() ? "今日計畫" : `${formatDateLabel(state.selectedDate)}計畫`;
+    journal.title = defaultJournalTitle(state.selectedDate);
     journal.blocks = cloneSampleBlocks();
     saveState(true);
     renderPage();
-    showToast("已恢復範例資料。");
+    showToast(t("restoredSample"));
     closeSettings();
   }
 
@@ -1395,7 +1533,7 @@
       if (event.target.value) switchJournal(event.target.value, { rollover: false });
     });
     document.getElementById("page-title").addEventListener("input", (event) => {
-      currentJournal().title = event.currentTarget.textContent.trim() || "未命名計畫";
+      currentJournal().title = event.currentTarget.textContent.trim() || t("unnamedPlan");
       saveState();
     });
     document.getElementById("page-title").addEventListener("keydown", (event) => {
@@ -1427,10 +1565,12 @@
       if (event.key !== STORAGE_KEY || !event.newValue) return;
       try {
         state = normalizeState(JSON.parse(event.newValue));
+        activeLocale = requestedLocale(state.settings);
         ensureJournal(state.selectedDate);
+        applyTranslations();
         applyTheme();
         renderPage();
-        showToast("已同步另一個分頁的更新。");
+        showToast(t("syncedTabs"));
       } catch {
         // Ignore incomplete writes from other tabs.
       }
@@ -1440,6 +1580,7 @@
 
   function init() {
     state = loadState();
+    activeLocale = requestedLocale(state.settings);
     const today = localDateKey();
     const hadAnyJournal = Object.keys(state.journals).length > 0;
     const result = ensureJournal(today, { rollover: true });
@@ -1448,12 +1589,13 @@
     }
     state.selectedDate = today;
     observedToday = today;
+    applyTranslations();
     applyTheme();
     bindEvents();
     saveState(true);
     renderPage();
     if (result.carried) {
-      showToast(`新的一天：已延續 ${result.carried} 項未完成任務。`);
+      showToast(t("newDayCarryToast", { count: result.carried }));
     }
     setInterval(() => {
       const actualToday = localDateKey();
@@ -1465,7 +1607,7 @@
         saveState(true);
         renderPage();
         if (rollover.carried) {
-          showToast(`新的一天：已延續 ${rollover.carried} 項未完成任務。`);
+          showToast(t("newDayCarryToast", { count: rollover.carried }));
         }
         return;
       }

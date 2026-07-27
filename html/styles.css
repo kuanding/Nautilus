@@ -20,7 +20,7 @@
   --radius: 22px;
   --font-sans:
     Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI",
-    "Noto Sans TC", sans-serif;
+    "Noto Sans TC", "Noto Sans JP", "Noto Sans KR", "Noto Sans Thai", sans-serif;
   --font-serif: Iowan Old Style, "Palatino Linotype", "Noto Serif TC", serif;
 }
 
@@ -318,6 +318,12 @@ h2 {
   margin-top: 25px;
   color: var(--muted);
   font-size: 11px;
+}
+
+.save-state b,
+.add-block b,
+.legend b {
+  font-weight: inherit;
 }
 
 .save-state span {
@@ -1203,7 +1209,7 @@ h2 {
   }
 
   .syntax-card {
-    width: 100%;
+    width: calc(100vw - 36px);
     max-width: 100%;
     overflow: hidden;
   }
@@ -1368,4 +1374,311 @@ html[data-theme="dark"] .spiral .label-line {
 
 html[data-theme="dark"] .spiral .center-disc {
   stroke: #3a4843;
+}
+
+html[lang="ja"] h1,
+html[lang="ja"] h2,
+html[lang="ko"] h1,
+html[lang="ko"] h2,
+html[lang="th"] h1,
+html[lang="th"] h2,
+html[lang="th"] .brand strong {
+  font-family: var(--font-sans);
+  font-weight: 700;
+}
+
+@media (min-width: 1600px) {
+  .topbar {
+    min-height: 92px;
+    padding-right: clamp(64px, 4vw, 96px);
+    padding-left: clamp(64px, 4vw, 96px);
+  }
+
+  .brand {
+    gap: 15px;
+  }
+
+  .brand-mark {
+    width: 52px;
+    height: 52px;
+    border-radius: 16px;
+  }
+
+  .brand-mark svg {
+    width: 36px;
+  }
+
+  .brand strong {
+    font-size: 26px;
+  }
+
+  .brand small {
+    margin-top: 7px;
+    font-size: 12px;
+  }
+
+  .button {
+    min-height: 48px;
+    padding: 0 19px;
+    font-size: 16px;
+  }
+
+  .icon-button {
+    width: 48px;
+    height: 48px;
+  }
+
+  .icon-button svg {
+    width: 24px;
+  }
+
+  .workspace {
+    min-height: calc(100vh - 92px);
+  }
+
+  .editor-panel,
+  .visual-panel {
+    padding: clamp(64px, 5vw, 108px) clamp(68px, 5vw, 112px);
+  }
+
+  .eyebrow {
+    margin-bottom: 12px;
+    font-size: 13px;
+  }
+
+  h1 {
+    max-width: 20ch;
+    font-size: 64px;
+  }
+
+  h2 {
+    font-size: 45px;
+  }
+
+  .date-nav {
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .date-nav button {
+    width: 33px;
+    height: 33px;
+    font-size: 16px;
+  }
+
+  .date-nav input {
+    width: 150px;
+    font-size: 13px;
+  }
+
+  .today-pill {
+    padding: 5px 8px;
+    font-size: 10px;
+  }
+
+  .save-state {
+    margin-top: 32px;
+    font-size: 14px;
+  }
+
+  .syntax-card {
+    gap: 15px;
+    margin: 42px 0 34px;
+    padding: 17px 18px;
+    border-radius: 16px;
+    font-size: 15px;
+  }
+
+  .syntax-card code {
+    font-size: 14px;
+  }
+
+  .block-list {
+    gap: 6px;
+  }
+
+  .block-row {
+    grid-template-columns: 27px 27px minmax(0, 1fr) 48px;
+    gap: 10px;
+    margin-left: calc(min(var(--indent), 4) * 27px);
+    padding: 10px 6px 10px 0;
+    border-radius: 14px;
+  }
+
+  .drag-handle {
+    width: 27px;
+    height: 34px;
+    font-size: 19px;
+  }
+
+  .task-toggle {
+    width: 24px;
+    height: 24px;
+    margin-top: 4px;
+    border-radius: 7px;
+  }
+
+  .block-bullet {
+    width: 10px;
+    height: 10px;
+    margin: 11px 7px 0;
+  }
+
+  .block-input {
+    min-height: 38px;
+    padding: 3px;
+    font-size: 18px;
+    line-height: 1.75;
+  }
+
+  .block-meta {
+    min-height: 34px;
+    font-size: 13px;
+  }
+
+  .add-block {
+    gap: 12px;
+    margin-top: 18px;
+    margin-left: 61px;
+    padding: 11px 15px;
+    font-size: 15px;
+  }
+
+  .overflow-card {
+    gap: 16px;
+    margin-top: 38px;
+    padding: 20px;
+    font-size: 15px;
+  }
+
+  .overflow-card strong {
+    font-size: 16px;
+  }
+
+  .clock {
+    min-width: 94px;
+    margin-top: 28px;
+    font-size: 22px;
+  }
+
+  .spiral-wrap {
+    min-height: min(780px, 62vw);
+    margin-top: -10px;
+  }
+
+  .spiral {
+    width: min(100%, clamp(880px, 46vw, 1160px));
+  }
+
+  .legend {
+    gap: 13px 23px;
+    font-size: 13px;
+  }
+
+  .swatch {
+    width: 10px;
+    height: 10px;
+  }
+
+  .now-summary {
+    grid-template-columns: 13px minmax(0, 1fr) auto;
+    gap: 16px;
+    max-width: 660px;
+    margin-top: 34px;
+    padding: 18px 22px;
+    border-radius: 18px;
+  }
+
+  .now-summary small {
+    font-size: 11px;
+  }
+
+  .now-summary strong {
+    font-size: 15px;
+  }
+
+  .now-summary time {
+    font-size: 13px;
+  }
+
+  .interaction-note,
+  .site-credit {
+    max-width: 700px;
+    font-size: 12px;
+  }
+
+  .drawer-sheet {
+    width: min(510px, 92vw);
+    padding: 42px;
+  }
+
+  .field {
+    grid-template-columns: minmax(0, 1fr) 185px;
+    padding: 18px 0;
+    font-size: 15px;
+  }
+
+  .field input,
+  .field select {
+    height: 46px;
+    font-size: 15px;
+  }
+
+  .toggle-field strong {
+    font-size: 15px;
+  }
+
+  .toggle-field small {
+    font-size: 12px;
+  }
+}
+
+@media (min-width: 2600px) {
+  .topbar {
+    min-height: 108px;
+  }
+
+  .workspace {
+    min-height: calc(100vh - 108px);
+  }
+
+  .editor-panel,
+  .visual-panel {
+    padding: 120px 140px;
+  }
+
+  h1 {
+    font-size: 76px;
+  }
+
+  h2 {
+    font-size: 56px;
+  }
+
+  .block-input {
+    font-size: 21px;
+  }
+
+  .block-meta,
+  .date-nav input,
+  .legend {
+    font-size: 15px;
+  }
+
+  .syntax-card,
+  .add-block {
+    font-size: 18px;
+  }
+
+  .spiral-wrap {
+    min-height: 930px;
+  }
+
+  .spiral {
+    width: min(100%, 1320px);
+  }
+
+  .now-summary {
+    max-width: 760px;
+  }
 }

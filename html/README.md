@@ -24,6 +24,10 @@ Nautilus Static 是完全在瀏覽器中執行的 local-first 螺旋日計畫工
 - Markdown and plain-text import.
 - Responsive desktop/mobile layouts.
 - System, light, and dark themes.
+- Automatic browser-language support for English, Traditional Chinese,
+  Japanese, Korean, and Thai, plus a manual language override.
+- Adaptive typography, controls, spacing, and spiral sizing for high-resolution
+  and ultrawide displays.
 
 ### Block syntax
 
@@ -107,6 +111,8 @@ the original author. The repository is distributed under the
 - 可匯入 Markdown 與純文字。
 - 桌面與手機響應式介面。
 - 跟隨系統、淺色及深色主題。
+- 依瀏覽器語言自動支援英文、繁體中文、日文、韓文及泰文，也可手動覆寫。
+- 高解析度與超寬螢幕會自動放大字體、控制項、間距及螺旋圖。
 
 ### 區塊語法
 

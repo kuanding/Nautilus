@@ -9,7 +9,9 @@ Nautilus 是一個給 Logseq 用的螺旋時鐘日計畫工具。
 
 原始碼位於 [`html/`](./html)。網頁版不需要後端，會將每位使用者的日誌
 儲存在自己的瀏覽器、隔日延續未完成任務、支援 JSON 備份／還原，並可跟隨
-系統的淺色或深色主題。
+系統的淺色或深色主題。介面會依瀏覽器語言自動支援英文、繁體中文、日文、
+韓文與泰文，也可在設定中手動選擇；字體、控制項、間距與螺旋圖亦會針對
+高解析度螢幕自動放大。
 
 這個專案是 Tom Barys 的 [Nautilus for Roam Research](https://github.com/tombarys/roam-depot-nautilus) 的非官方、獨立 Logseq port。原始的規劃概念、視覺設計，以及 ClojureScript 實作都來自 Roam 版本；這個 repository 的工作是把它改寫成 Logseq plugin，並適配 Logseq 的 block model 和 plugin API。
 

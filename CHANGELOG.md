@@ -17,6 +17,14 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   `https://kuanding.github.io/Nautilus/`.
 - Bilingual English/Traditional Chinese web documentation and explicit credit
   links for original creator Tom Barys and maintainer Mick Huang.
+- Automatic browser-language localization for English, Traditional Chinese,
+  Japanese, Korean, and Thai, with a persistent manual override.
+
+### Changed
+
+- The static web interface now scales typography, controls, spacing, and the
+  spiral visualization at 1600px and 2600px breakpoints for high-resolution and
+  ultrawide displays.
 
 ## [0.2.0] - 2026-07-27
 

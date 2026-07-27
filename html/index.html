@@ -17,6 +17,7 @@
     <meta property="og:url" content="https://kuanding.github.io/Nautilus/" />
     <title>Nautilus — 今日時間螺旋</title>
     <link rel="stylesheet" href="./styles.css" />
+    <script src="./translations.js" defer></script>
     <script src="./app.js" defer></script>
   </head>
   <body>
@@ -30,7 +31,7 @@
           </span>
           <span>
             <strong>Nautilus</strong>
-            <small>local-first day planner</small>
+            <small id="brand-tagline">local-first day planner</small>
           </span>
         </a>
 
@@ -83,13 +84,13 @@
             </div>
             <div class="save-state" id="save-state" aria-live="polite">
               <span></span>
-              已儲存在此瀏覽器
+              <b id="save-state-copy">已儲存在此瀏覽器</b>
             </div>
           </div>
 
           <div class="syntax-card" id="syntax-card">
             <span class="syntax-dot"></span>
-            <p>
+            <p id="syntax-copy">
               輸入 <code>25m</code> 設定長度、<code>13:30-14:00</code>
               固定事件、<code>d50%</code> 進度、<code>!!!</code> 緊急。
             </p>
@@ -100,13 +101,13 @@
 
           <button class="add-block" id="add-block" type="button">
             <span>＋</span>
-            新增區塊
+            <b id="add-block-label">新增區塊</b>
           </button>
 
           <div class="overflow-card" id="overflow-card" hidden>
             <div class="overflow-icon">!</div>
             <div>
-              <strong>今天放不下了</strong>
+              <strong id="overflow-title">今天放不下了</strong>
               <p id="overflow-copy"></p>
               <div id="overflow-list" class="overflow-list"></div>
             </div>
@@ -116,7 +117,7 @@
         <section class="visual-panel" aria-labelledby="spiral-title">
           <div class="visual-heading">
             <div>
-              <p class="eyebrow">LIVE SCHEDULE</p>
+              <p class="eyebrow" id="live-schedule-label">LIVE SCHEDULE</p>
               <h2 id="spiral-title">今日時間螺旋</h2>
             </div>
             <div class="clock" id="live-clock">--:--</div>
@@ -136,32 +137,32 @@
               </desc>
             </svg>
             <div class="empty-spiral" id="empty-spiral" hidden>
-              <strong>先寫下一件事</strong>
-              <span>區塊會立即出現在螺旋上</span>
+              <strong id="empty-title">先寫下一件事</strong>
+              <span id="empty-copy">區塊會立即出現在螺旋上</span>
             </div>
           </div>
 
           <div class="legend">
-            <span><i class="swatch task"></i>彈性任務</span>
-            <span><i class="swatch event"></i>固定事件</span>
-            <span><i class="swatch urgent"></i>緊急</span>
-            <span><i class="swatch done"></i>完成</span>
+            <span><i class="swatch task"></i><b id="legend-task">彈性任務</b></span>
+            <span><i class="swatch event"></i><b id="legend-event">固定事件</b></span>
+            <span><i class="swatch urgent"></i><b id="legend-urgent">緊急</b></span>
+            <span><i class="swatch done"></i><b id="legend-done">完成</b></span>
           </div>
 
           <div class="now-summary" id="now-summary">
             <span class="pulse"></span>
             <div>
-              <small>現在進行</small>
+              <small id="now-label">現在進行</small>
               <strong id="now-task">尚未排入任務</strong>
             </div>
             <time id="now-range"></time>
           </div>
 
-          <p class="interaction-note">
+          <p class="interaction-note" id="interaction-note">
             點擊螺旋上的任務可增加 10% 進度；拖曳左側區塊即可重排優先順序。
           </p>
 
-          <footer class="site-credit">
+          <footer class="site-credit" id="site-credit">
             <span>
               Original concept by
               <a href="https://github.com/tombarys/roam-depot-nautilus" target="_blank" rel="noopener">
@@ -185,7 +186,7 @@
       <section class="drawer-sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div class="drawer-heading">
           <div>
-            <p class="eyebrow">PREFERENCES</p>
+            <p class="eyebrow" id="preferences-label">PREFERENCES</p>
             <h2 id="settings-title">排程設定</h2>
           </div>
           <button class="icon-button" id="close-settings" type="button" aria-label="關閉設定">×</button>
@@ -197,44 +198,55 @@
         </div>
 
         <label class="field">
-          <span>工作日開始</span>
+          <span id="workday-start-label">工作日開始</span>
           <input id="workday-start" type="time" step="600" />
         </label>
         <label class="field">
-          <span>工作日結束</span>
+          <span id="workday-end-label">工作日結束</span>
           <input id="workday-end" type="time" step="600" />
         </label>
         <label class="field">
-          <span>預設任務長度</span>
+          <span id="default-duration-label">預設任務長度</span>
           <span class="number-field">
             <input id="default-duration" type="number" min="5" max="240" step="5" />
-            <em>分鐘</em>
+            <em id="minutes-label">分鐘</em>
           </span>
         </label>
         <label class="field">
-          <span>緊急標記</span>
+          <span id="urgent-tag-label">緊急標記</span>
           <input id="urgent-tag" type="text" maxlength="20" />
         </label>
         <label class="field">
-          <span>外觀</span>
+          <span id="appearance-label">外觀</span>
           <select id="theme-mode">
-            <option value="system">跟隨系統</option>
-            <option value="light">淺色</option>
-            <option value="dark">深色</option>
+            <option id="theme-system-option" value="system">跟隨系統</option>
+            <option id="theme-light-option" value="light">淺色</option>
+            <option id="theme-dark-option" value="dark">深色</option>
+          </select>
+        </label>
+        <label class="field">
+          <span id="language-label">語言</span>
+          <select id="language-mode">
+            <option id="language-system-option" value="system">跟隨系統</option>
+            <option id="language-en-option" value="en">English</option>
+            <option id="language-zh-option" value="zh-TW">繁體中文</option>
+            <option id="language-ja-option" value="ja">日本語</option>
+            <option id="language-ko-option" value="ko">한국어</option>
+            <option id="language-th-option" value="th">ไทย</option>
           </select>
         </label>
         <label class="toggle-field">
           <span>
-            <strong>依現在時間自動順延</strong>
-            <small>未完成任務只排入剩餘時段</small>
+            <strong id="auto-postpone-label">依現在時間自動順延</strong>
+            <small id="auto-postpone-copy">未完成任務只排入剩餘時段</small>
           </span>
           <input id="auto-postpone" type="checkbox" />
           <i aria-hidden="true"></i>
         </label>
         <label class="toggle-field">
           <span>
-            <strong>顯示完成紀錄</strong>
-            <small>在螺旋保留灰色完成區段</small>
+            <strong id="show-done-label">顯示完成紀錄</strong>
+            <small id="show-done-copy">在螺旋保留灰色完成區段</small>
           </span>
           <input id="show-done" type="checkbox" />
           <i aria-hidden="true"></i>
