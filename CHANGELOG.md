@@ -21,7 +21,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
   Japanese, Korean, and Thai, with a persistent manual override.
 - Chrome 114+ Manifest V3 side-panel edition under `chrome-extension/`, with
   compact Blocks/Spiral tabs, a clickable schedule list, browser-local
-  persistence, responsive styling, and only the `sidePanel` permission.
+  persistence, responsive styling, only the fixed `sidePanel` permission, and
+  an optional `clipboardWrite` permission requested when exporting a summary.
 - Cross-edition navigation in the Logseq renderer, static web app, Chrome side
   panel, and bilingual documentation.
 - Reproducible Chrome extension assembly and PNG icon generation through
