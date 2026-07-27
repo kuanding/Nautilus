@@ -7,7 +7,13 @@
  */
 import "@logseq/libs";
 import type { BlockEntity, BlockUUID, BlockUUIDTuple } from "@logseq/libs/dist/LSPlugin";
+import { affectedContextUuids } from "./change";
 import { DEFAULT_GEOM } from "./geometry";
+import {
+  beginRender,
+  isLatestRender,
+  retireContext,
+} from "./lifecycle";
 import {
   NautEvent,
   RowInput,
@@ -26,6 +32,8 @@ interface RenderCtx {
   args: string[];
   showDone: boolean;
   trackedUuids: Set<string>;
+  trackedEntityIds: Set<number>;
+  renderGeneration: number;
 }
 const ctxByUuid = new Map<string, RenderCtx>();
 
@@ -35,6 +43,7 @@ const defaults = {
   legendLenLimit: 22,
   defaultDuration: 15,
   workdayStartHours: 8,
+  workdayEndHours: 22,
   customColor1Tag: "",
   autoPostpone: true,
 };
@@ -62,11 +71,12 @@ function readBoolean(value: unknown, fallback: boolean): boolean {
 
 function argsToSettings(args: string[]): Settings {
   // args[0] is the macro name; the rest mirror Roam's positional params.
-  const [, a1, a2, a3, a4] = args;
+  const [, a1, a2, a3, a4, a5] = args;
   const s = (logseq.settings ?? {}) as Record<string, unknown>;
   const baseLen = boundedInt(s.legendLenLimit, defaults.legendLenLimit, 15, 30);
   const baseDur = boundedInt(s.defaultDuration, defaults.defaultDuration, 5, 60);
   const baseWs = boundedInt(s.workdayStartHours, defaults.workdayStartHours, 6, 8);
+  const baseWe = boundedInt(s.workdayEndHours, defaults.workdayEndHours, 18, 22);
   const baseTag = (s.customColor1Tag as string) ?? defaults.customColor1Tag;
   const autoPostpone = readBoolean(s.autoPostpone, defaults.autoPostpone);
 
@@ -76,6 +86,7 @@ function argsToSettings(args: string[]): Settings {
     legendLenLimit: boundedInt(a1, baseLen, 15, 30),
     defaultDuration: boundedInt(a2, baseDur, 5, 60),
     workdayStart: boundedInt(a3, baseWs, 6, 8) * 60,
+    workdayEnd: boundedInt(a5, baseWe, 18, 22) * 60,
     customColor1Tag: tagRaw,
     autoPostpone,
   };
@@ -120,8 +131,18 @@ function childOrder(child: BlockEntity | BlockUUIDTuple, fallback: number): numb
   return typeof order === "number" ? order : fallback;
 }
 
-async function childRows(children: Array<BlockEntity | BlockUUIDTuple> | undefined): Promise<RowInput[]> {
-  if (!children) return [];
+interface ChildRowsResult {
+  rows: RowInput[];
+  dependencyUuids: Set<string>;
+  entityIds: Set<number>;
+}
+
+async function childRows(
+  children: Array<BlockEntity | BlockUUIDTuple> | undefined,
+): Promise<ChildRowsResult> {
+  const dependencyUuids = new Set<string>();
+  const entityIds = new Set<number>();
+  if (!children) return { rows: [], dependencyUuids, entityIds };
   const rows: RowInput[] = [];
   const orderedChildren = children
     .map((child, index) => ({ child, index }))
@@ -135,9 +156,11 @@ async function childRows(children: Array<BlockEntity | BlockUUIDTuple> | undefin
     if (!block) continue;
     const content = stripMeta(block.content ?? "");
     if (content === "") continue;
+    entityIds.add(block.id);
+    for (const match of content.matchAll(REF_RE)) dependencyUuids.add(match[1]);
     rows.push({ s: await resolveRefs(content), uid: block.uuid });
   }
-  return rows;
+  return { rows, dependencyUuids, entityIds };
 }
 
 function todayJournalDay(): number {
@@ -150,11 +173,20 @@ function nowMinutes(): number {
   return d.getHours() * 60 + d.getMinutes();
 }
 
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 // ---------- main render ----------
 
 interface BuiltUI {
   html: string;
-  rowUuids: Set<string>;
+  trackedUuids: Set<string>;
+  trackedEntityIds: Set<number>;
 }
 
 async function buildUI(uuid: string, args: string[], showDone: boolean): Promise<BuiltUI> {
@@ -163,7 +195,8 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
   if (!block) {
     return {
       html: `<div style="color:gray">Nautilus: block not found.</div>`,
-      rowUuids: new Set(),
+      trackedUuids: new Set([uuid]),
+      trackedEntityIds: new Set(),
     };
   }
 
@@ -179,16 +212,25 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
   const planFromTime =
     livePage && settings.autoPostpone ? nextScheduleBoundary(now) : settings.workdayStart;
 
-  const rows = await childRows(block.children as Array<BlockEntity | BlockUUIDTuple> | undefined);
-  const rowUuids = new Set(rows.map((r) => r.uid));
-  const [events, doneTodos] = populateEvents(rows, planFromTime, settings);
+  const childData = await childRows(
+    block.children as Array<BlockEntity | BlockUUIDTuple> | undefined,
+  );
+  const rows = childData.rows;
+  const trackedUuids = new Set([
+    uuid,
+    ...rows.map((row) => row.uid),
+    ...childData.dependencyUuids,
+  ]);
+  const trackedEntityIds = new Set([block.id, ...childData.entityIds]);
+  const [events, doneTodos, overflowTodos] = populateEvents(rows, planFromTime, settings);
 
   if (rows.length === 0) {
     return {
       html:
         `<div style="color:gray;font:13px Inter,sans-serif;padding:6px">` +
         `Nautilus: add tasks &amp; events as <b>child blocks</b> of this block.</div>`,
-      rowUuids,
+      trackedUuids,
+      trackedEntityIds,
     };
   }
 
@@ -208,12 +250,79 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
     `style="background:gray;opacity:.5;color:#fefefe;margin:8px;padding:2px 10px;` +
     `border:none;border-radius:8px;cursor:pointer">visible: ${showDone ? "all" : "undone"}</button>`;
 
-  return { html: `<div class="nautilus-container">${svg}<div>${btn}</div></div>`, rowUuids };
+  const overflowMinutes = overflowTodos.reduce((sum, event) => sum + event.duration, 0);
+  const overflowPreview = overflowTodos
+    .slice(0, 3)
+    .map(
+      (event) =>
+        `<button data-on-click="nautEditBlock" data-uuid="${event.uid}" ` +
+        `title="Edit this task" style="padding:0;border:0;background:transparent;` +
+        `color:inherit;font:inherit;text-decoration:underline;cursor:pointer">` +
+        `${escapeHtml(event.description)} <span style="opacity:.7">(${event.duration}m)</span>` +
+        `</button>`,
+    )
+    .join(" · ");
+  const moreOverflow = Math.max(0, overflowTodos.length - 3);
+  const cutoff = minutesToTime(settings.workdayEnd);
+  const overflow =
+    overflowTodos.length > 0
+      ? `<div role="status" ` +
+        `style="margin:0 8px 8px;padding:6px 9px;border-radius:6px;` +
+        `background:rgba(234,15,15,.08);color:#b94a48;font:12px Inter,sans-serif">` +
+        `<strong>${overflowTodos.length} task${overflowTodos.length === 1 ? "" : "s"} ` +
+        `(${overflowMinutes} min) do not fit before ${cutoff}.</strong> ` +
+        `Reorder or shorten them.` +
+        `<div style="margin-top:3px;opacity:.9">${overflowPreview}` +
+        `${moreOverflow ? ` · +${moreOverflow} more` : ""}</div></div>`
+      : "";
+
+  return {
+    html: `<div class="nautilus-container">${svg}<div>${btn}</div>${overflow}</div>`,
+    trackedUuids,
+    trackedEntityIds,
+  };
+}
+
+function isCurrentContext(ctx: RenderCtx, generation: number): boolean {
+  return ctxByUuid.get(ctx.uuid) === ctx && isLatestRender(ctx, generation);
+}
+
+let slotValidationUnavailable = false;
+
+async function slotIsValid(slot: string): Promise<boolean> {
+  if (slotValidationUnavailable) return true;
+  try {
+    return await logseq.UI.checkSlotValid(slot);
+  } catch (error) {
+    // Older Logseq hosts may not expose the API despite the SDK typing. Keep
+    // rendering in that case; block lookup and future slot events remain safe.
+    slotValidationUnavailable = true;
+    console.warn("Nautilus could not validate renderer slot.", error);
+    return true;
+  }
 }
 
 async function renderCtx(ctx: RenderCtx): Promise<void> {
+  const generation = beginRender(ctx);
+  const validBeforeBuild = await slotIsValid(ctx.slot);
+  if (!isCurrentContext(ctx, generation)) return;
+  if (!validBeforeBuild) {
+    retireContext(ctxByUuid, ctx);
+    return;
+  }
+
   const built = await buildUI(ctx.uuid, ctx.args, ctx.showDone);
-  ctx.trackedUuids = new Set([ctx.uuid, ...built.rowUuids]);
+  if (!isCurrentContext(ctx, generation)) return;
+
+  const validAfterBuild = await slotIsValid(ctx.slot);
+  if (!isCurrentContext(ctx, generation)) return;
+  if (!validAfterBuild) {
+    retireContext(ctxByUuid, ctx);
+    return;
+  }
+
+  ctx.trackedUuids = built.trackedUuids;
+  ctx.trackedEntityIds = built.trackedEntityIds;
   logseq.provideUI({
     key: `nautilus-${ctx.uuid}`,
     slot: ctx.slot,
@@ -235,11 +344,28 @@ function renderAllContexts(): void {
   for (const ctx of ctxByUuid.values()) renderCtx(ctx).catch(console.error);
 }
 
-function debounce(fn: () => void, delayMs: number): () => void {
+function createContextRenderQueue(delayMs: number): (contextUuids: Iterable<string> | null) => void {
+  const pending = new Set<string>();
+  let renderEverything = false;
   let timer: number | undefined;
-  return () => {
+  return (contextUuids) => {
+    if (contextUuids == null) renderEverything = true;
+    else for (const uuid of contextUuids) pending.add(uuid);
     if (timer != null) window.clearTimeout(timer);
-    timer = window.setTimeout(fn, delayMs);
+    timer = window.setTimeout(() => {
+      timer = undefined;
+      if (renderEverything) {
+        renderEverything = false;
+        pending.clear();
+        renderAllContexts();
+        return;
+      }
+      const contexts = [...pending]
+        .map((uuid) => ctxByUuid.get(uuid))
+        .filter((ctx): ctx is RenderCtx => ctx != null);
+      pending.clear();
+      for (const ctx of contexts) renderCtx(ctx).catch(console.error);
+    }, delayMs);
   };
 }
 
@@ -247,7 +373,7 @@ function debounce(fn: () => void, delayMs: number): () => void {
 
 const LOGSEQ_OPEN_MARKERS = /^(\s*)(TODO|DOING|NOW|LATER)\b/;
 const LOGSEQ_CLOSED_MARKERS = /^(\s*)(DONE|CANCELED|CANCELLED)\b/;
-const PROGRESS_FORMAT = /(^|\s)d(\d{1,3})%/;
+const PROGRESS_FORMAT = /(^|\s)d(\d{1,3})%(?=$|\s|[),.;])/;
 
 function markDone(content: string): string {
   if (LOGSEQ_OPEN_MARKERS.test(content)) return content.replace(LOGSEQ_OPEN_MARKERS, "$1DONE");
@@ -282,6 +408,10 @@ async function updateBlockProgress(uuid: string, increment: number): Promise<voi
 
 function main() {
   logseq.provideModel({
+    async nautEditBlock(e: { dataset: { uuid: string } }) {
+      const uuid = e.dataset?.uuid;
+      if (uuid) await logseq.Editor.editBlock(uuid);
+    },
     async nautProgress(e: { dataset: { uuid: string } }) {
       const uuid = e.dataset?.uuid;
       if (!uuid) return;
@@ -310,6 +440,8 @@ function main() {
       args,
       showDone: prev?.showDone ?? true,
       trackedUuids: prev?.trackedUuids ?? new Set([uuid]),
+      trackedEntityIds: prev?.trackedEntityIds ?? new Set(),
+      renderGeneration: prev?.renderGeneration ?? 0,
     };
     ctxByUuid.set(uuid, ctx);
     await renderCtx(ctx);
@@ -320,21 +452,31 @@ function main() {
     const len = boundedInt(ls.legendLenLimit, defaults.legendLenLimit, 15, 30);
     const dur = boundedInt(ls.defaultDuration, defaults.defaultDuration, 5, 60);
     const ws = boundedInt(ls.workdayStartHours, defaults.workdayStartHours, 6, 8);
+    const we = boundedInt(ls.workdayEndHours, defaults.workdayEndHours, 18, 22);
     const tag = (ls.customColor1Tag as string) ?? defaults.customColor1Tag;
-    const tagArg = tag ? `, "${tag}"` : "";
     await logseq.Editor.insertAtEditingCursor(
-      `{{renderer ${MACRO}, ${len}, ${dur}, ${ws}${tagArg}}}`,
+      `{{renderer ${MACRO}, ${len}, ${dur}, ${ws}, "${tag}", ${we}}}`,
     );
   });
 
   // advance the clock hand / push tasks forward on today's journal
-  setInterval(() => {
+  const clockTimer = window.setInterval(() => {
     renderAllContexts();
   }, 30000);
 
-  const debouncedRenderAll = debounce(renderAllContexts, 150);
-  logseq.DB.onChanged(() => debouncedRenderAll());
+  const queueContextRenders = createContextRenderQueue(150);
+  logseq.DB.onChanged(({ blocks }) => {
+    if (!Array.isArray(blocks) || blocks.length === 0) {
+      queueContextRenders(null);
+      return;
+    }
+    queueContextRenders(affectedContextUuids(ctxByUuid.values(), blocks));
+  });
   logseq.onSettingsChanged(() => renderAllContexts());
+  logseq.beforeunload(async () => {
+    window.clearInterval(clockTimer);
+    ctxByUuid.clear();
+  });
 
   console.log("Nautilus for Logseq loaded.");
 }
@@ -355,6 +497,15 @@ const settingsSchema = [
     default: "8",
     title: "Workday start time",
     description: "Hour the spiral begins (6, 7 or 8 am). Used for newly inserted spirals.",
+  },
+  {
+    key: "workdayEndHours",
+    type: "enum",
+    enumChoices: ["18", "19", "20", "21", "22"],
+    enumPicker: "select",
+    default: "22",
+    title: "Planning end time",
+    description: "Stop scheduling flexible tasks at this hour (18:00–22:00).",
   },
   {
     key: "defaultDuration",

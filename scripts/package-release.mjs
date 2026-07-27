@@ -22,6 +22,7 @@ await writeFile(`${releaseDir}/package.json`, `${JSON.stringify(publicPackage, n
 await Promise.all([
   copyFile("icon.svg", `${releaseDir}/icon.svg`),
   copyFile("LICENSE", `${releaseDir}/LICENSE`),
+  copyFile("CHANGELOG.md", `${releaseDir}/CHANGELOG.md`),
   copyFile("README.md", `${releaseDir}/README.md`),
   copyFile("README.zh-TW.md", `${releaseDir}/README.zh-TW.md`),
   copyFile("dist/index.html", `${releaseDir}/dist/index.html`),

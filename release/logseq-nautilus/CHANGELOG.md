@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to Nautilus for Logseq are documented here.
+
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [0.2.0] - 2026-07-27
+
+### Added
+
+- Configurable planning end time from 18:00 through 22:00.
+- Capacity warnings for flexible tasks that do not fit before the planning
+  cutoff, including task names, remaining minutes, and click-to-edit links.
+- Automatic postponing to the next ten-minute boundary on live planning pages,
+  with a setting to disable it.
+- Core parsing, scheduling, change-routing, and renderer-lifecycle test suite.
+
+### Changed
+
+- Flexible tasks now stop at the planning cutoff instead of extending beyond
+  the visible workday.
+- Database changes rerender only affected Nautilus instances and are batched
+  over a short debounce window.
+- Referenced source blocks are tracked as renderer dependencies.
+- Time ranges, duration tokens, progress markers, and completion timestamps
+  use stricter validation.
+- Tasks may exactly fill the available gap before a fixed event.
+
+### Fixed
+
+- Prevented stale asynchronous renders from overwriting newer planner state.
+- Retired contexts whose Logseq renderer slots are no longer valid.
+- Prevented an older context from deleting a newer replacement with the same
+  block UUID.
+- Cleared the clock timer and context registry when the plugin unloads.
+
+## [0.1.0] - 2026-06-27
+
+### Added
+
+- Initial Logseq port with spiral visualization, fixed events, flexible tasks,
+  manual ordering, durations, progress, completion overlays, custom red
+  highlighting, block references, and click-to-progress interaction.
+
+[0.2.0]: https://github.com/kuanding/Nautilus/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/kuanding/Nautilus/tree/v0.1.0

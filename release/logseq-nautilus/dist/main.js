@@ -3257,6 +3257,25 @@
   // src/main.ts
   var import_libs = __toESM(require_lsplugin_user());
 
+  // src/change.ts
+  function changedBlockAffectsContext(context, block) {
+    var _a;
+    if (block.uuid && context.trackedUuids.has(block.uuid)) return true;
+    if (block.id != null && context.trackedEntityIds.has(block.id)) return true;
+    const parentId = (_a = block.parent) == null ? void 0 : _a.id;
+    return parentId != null && context.trackedEntityIds.has(parentId);
+  }
+  function affectedContextUuids(contexts, blocks) {
+    const changed = [...blocks];
+    const affected = /* @__PURE__ */ new Set();
+    for (const context of contexts) {
+      if (changed.some((block) => changedBlockAffectsContext(context, block))) {
+        affected.add(context.uuid);
+      }
+    }
+    return affected;
+  }
+
   // src/geometry.ts
   var PI = Math.PI;
   function buildBlueprint() {
@@ -3403,55 +3422,84 @@
     return `M${so[0]},${so[1]} A${outerRadius},${outerRadius} 0 ${largeArc} 1 ${eo[0]},${eo[1]} L${ei[0]},${ei[1]} A${innerRadius},${innerRadius} 0 ${largeArc} 0 ${si[0]},${si[1]}Z`;
   }
 
+  // src/lifecycle.ts
+  function beginRender(context) {
+    context.renderGeneration += 1;
+    return context.renderGeneration;
+  }
+  function isLatestRender(context, generation) {
+    return context.renderGeneration === generation;
+  }
+  function retireContext(contexts, context) {
+    context.renderGeneration += 1;
+    if (contexts.get(context.uuid) !== context) return false;
+    return contexts.delete(context.uuid);
+  }
+
   // src/parse.ts
   var WORKDAY_END = 1320;
   var CUSTOM_COLOR_1 = "rgba(255,0,0,0.5)";
   var LOGSEQ_MARKERS = /\b(TODO|DOING|NOW|LATER|DONE|CANCELED|CANCELLED|WAITING)\b/g;
-  var PROGRESS_FORMAT = /(^|\s)d(\d{1,3})%/;
-  function from1224ToMin(timeStr, h12) {
-    const pm = /pm|PM/.test(timeStr);
-    const am = /am|AM/.test(timeStr);
-    const cleaned = timeStr.replace(/am|AM|pm|PM/g, "").trim();
-    let hours, mins;
-    if (cleaned.includes(":")) {
-      const [h2, m2] = cleaned.split(":");
-      hours = parseInt(h2, 10);
-      mins = parseInt(m2, 10);
-    } else {
-      hours = parseInt(cleaned, 10);
-      mins = 0;
-    }
-    let newHours;
-    if (!am && (pm || h12 && h12.toLowerCase() === "pm")) {
-      newHours = hours === 12 ? 12 : hours + 12;
-    } else if (am) {
-      newHours = hours === 12 ? 0 : hours;
-    } else {
-      newHours = hours;
-    }
-    const h = (newHours % 24 + 24) % 24;
-    const m = (mins % 60 + 60) % 60;
-    return [m + 60 * h, pm ? "pm" : am ? "am" : false];
+  var PROGRESS_FORMAT = /(^|\s)d(\d{1,3})%(?=$|\s|[),.;])/;
+  var TIME_TOKEN_SOURCE = String.raw`\d{1,2}(?::\d{1,2})?(?:\s*(?:am|pm))?`;
+  var RANGE_FORMAT = new RegExp(
+    String.raw`(^|[\s(])(${TIME_TOKEN_SOURCE})\s*(?:-|–|až|to)\s*(${TIME_TOKEN_SOURCE})(?=$|[\s),.;])`,
+    "i"
+  );
+  function parseClockToken(raw) {
+    const match = raw.trim().match(/^(\d{1,2})(?::(\d{1,2}))?\s*(am|pm)?$/i);
+    if (!match) return null;
+    const hour = parseInt(match[1], 10);
+    const minute = match[2] == null ? 0 : parseInt(match[2], 10);
+    const meridiem = match[3] ? match[3].toLowerCase() : null;
+    if (minute > 59) return null;
+    if (meridiem ? hour < 1 || hour > 12 : hour > 23) return null;
+    return { hour, minute, meridiem };
   }
-  var RANGE_FORMAT = /(?:\d{1,2}(?::\d{1,2})?(?:\s*(?:\s?AM|\s?PM|\s?am|\s?pm))?)\s*(?:-|–|až|to)\s*(?:\d{1,2}(?::\d{1,2})?(?:\s*(?:\s?AM|\s?PM|\s?am|\s?pm))?)/;
+  function clockCandidates(token, inferMeridiem) {
+    if (token.meridiem === "am") {
+      return [(token.hour === 12 ? 0 : token.hour) * 60 + token.minute];
+    }
+    if (token.meridiem === "pm") {
+      return [(token.hour === 12 ? 12 : token.hour + 12) * 60 + token.minute];
+    }
+    if (inferMeridiem && token.hour >= 1 && token.hour <= 12) {
+      const amHour = token.hour === 12 ? 0 : token.hour;
+      const pmHour = token.hour === 12 ? 12 : token.hour + 12;
+      return [.../* @__PURE__ */ new Set([amHour * 60 + token.minute, pmHour * 60 + token.minute])];
+    }
+    return [token.hour * 60 + token.minute];
+  }
   function parseTimeRange(s) {
     const m = s.match(RANGE_FORMAT);
     if (!m) return { range: null, cleanedStr: s };
-    const rangeStr = m[0];
-    const cleaned = s.replace(rangeStr, "").replace(/\s\s/g, " ");
-    const parts = rangeStr.match(/(.*)(?:-|–|až|to)(.*)/);
-    const fromStr = parts[1];
-    const toStr = parts[2];
-    const [toMin, h12] = from1224ToMin(toStr, null);
-    const [fromMin] = from1224ToMin(fromStr, h12 || null);
+    const fromToken = parseClockToken(m[2]);
+    const toToken = parseClockToken(m[3]);
+    if (!fromToken || !toToken) return { range: null, cleanedStr: s };
+    const inferMeridiem = fromToken.meridiem != null || toToken.meridiem != null;
+    const candidates = [];
+    for (const from of clockCandidates(fromToken, inferMeridiem)) {
+      for (const to of clockCandidates(toToken, inferMeridiem)) {
+        if (to > from) candidates.push([from, to]);
+      }
+    }
+    candidates.sort((a, b) => a[1] - a[0] - (b[1] - b[0]));
+    const range = candidates[0];
+    if (!range) return { range: null, cleanedStr: s };
+    const cleaned = s.replace(m[0], m[1]).replace(/\s{2,}/g, " ");
     return {
-      range: toMin > fromMin ? [fromMin, toMin] : [fromMin, fromMin],
+      range,
       cleanedStr: cleaned
     };
   }
   function parseDuration(s, settings) {
-    const m = s.match(/(\d{1,3})(min|m)/);
-    if (m) return { duration: parseInt(m[1], 10), cleanedStr: s.replace(m[0], "") };
+    const m = s.match(/(^|\s)([1-9]\d{0,2})\s*(min|m)(?=$|\s|[),.;])/i);
+    if (m) {
+      return {
+        duration: parseInt(m[2], 10),
+        cleanedStr: s.replace(m[0], m[1])
+      };
+    }
     return { duration: settings.defaultDuration, cleanedStr: s };
   }
   function parseProgress(s) {
@@ -3463,13 +3511,14 @@
     return { progress: 0, cleanedStr: s };
   }
   function parseDoneTime(s) {
-    const m = s.match(/d(\d{1,2}(?::\d{1,2})?)/);
+    const m = s.match(/(^|\s)d(\d{1,2})(?::(\d{1,2}))?(?=$|\s|[),.;])/);
     if (m) {
-      const doneTimeStr = m[1];
-      const [h, mm] = doneTimeStr.split(":");
+      const h = parseInt(m[2], 10);
+      const minute = m[3] == null ? 0 : parseInt(m[3], 10);
+      if (h > 23 || minute > 59) return { doneAt: null, cleanedStr: s };
       return {
-        doneAt: (mm ? parseInt(mm, 10) : 0) + 60 * parseInt(h, 10),
-        cleanedStr: s.replace("d" + doneTimeStr, "")
+        doneAt: minute + 60 * h,
+        cleanedStr: s.replace(m[0], m[1])
       };
     }
     return { doneAt: null, cleanedStr: s };
@@ -3540,24 +3589,34 @@
     }
     return result;
   }
-  function fillDay(events, workdayStart, planFromTime) {
+  function fillDay(events, workdayStart, planFromTime, workdayEnd = WORKDAY_END) {
     var _a;
     const sorted = [...events].sort((a, b) => (a.meeting ? a.start : 0) - (b.meeting ? b.start : 0));
     let todos = sorted.filter((e) => e.todo === true && !e.done);
     let meetings = sorted.filter((e) => e.meeting === true);
     let time = workdayStart;
+    const planningEnd = Math.max(workdayStart, workdayEnd);
+    const effectivePlanFrom = Math.min(
+      planningEnd,
+      Math.max(workdayStart, planFromTime)
+    );
     const result = [];
     for (let guard = 0; guard < 1e5; guard++) {
       if (todos.length === 0 && meetings.length === 0) {
-        result.push({ freetime: true, start: time, end: WORKDAY_END });
+        if (time < planningEnd) {
+          result.push({ freetime: true, start: time, end: planningEnd });
+        }
         return result;
       }
-      if (time < planFromTime) {
+      if (time >= planningEnd) {
+        return result.concat(meetings);
+      }
+      if (time < effectivePlanFrom) {
         time = Math.max(time, workdayStart);
         const nextMeeting = meetings[0];
         if (nextMeeting) {
           if (nextMeeting.start > time) {
-            const end = Math.min(planFromTime, nextMeeting.start);
+            const end = Math.min(effectivePlanFrom, nextMeeting.start);
             result.push({ freetime: true, start: time, end });
             time = end;
           } else {
@@ -3566,8 +3625,8 @@
             meetings = meetings.slice(1);
           }
         } else {
-          result.push({ freetime: true, start: time, end: planFromTime });
-          time = planFromTime;
+          result.push({ freetime: true, start: time, end: effectivePlanFrom });
+          time = effectivePlanFrom;
           meetings = [];
         }
       } else {
@@ -3576,13 +3635,14 @@
         const nextMeeting = meetings[0];
         if (nextMeeting) {
           if (nextMeeting.start > time) {
-            if (nextTodo && time + nextTodo.duration < nextMeeting.start && ((_a = nextTodo.startAfter) != null ? _a : 0) <= time) {
+            const availableUntil = Math.min(nextMeeting.start, planningEnd);
+            if (nextTodo && time + nextTodo.duration <= availableUntil && ((_a = nextTodo.startAfter) != null ? _a : 0) <= time) {
               result.push({ ...nextTodo, start: time, end: time + nextTodo.duration });
               time = time + nextTodo.duration;
               todos = todos.slice(1);
             } else {
-              result.push({ freetime: true, start: time, end: nextMeeting.start });
-              time = nextMeeting.start;
+              result.push({ freetime: true, start: time, end: availableUntil });
+              time = availableUntil;
             }
           } else {
             result.push(nextMeeting);
@@ -3590,9 +3650,17 @@
             meetings = meetings.slice(1);
           }
         } else if (nextTodo) {
-          result.push({ ...nextTodo, start: time, end: time + nextTodo.duration });
-          time = time + nextTodo.duration;
-          todos = todos.slice(1);
+          const end = time + nextTodo.duration;
+          if (end <= planningEnd) {
+            result.push({ ...nextTodo, start: time, end });
+            time = end;
+            todos = todos.slice(1);
+          } else {
+            if (time < planningEnd) {
+              result.push({ freetime: true, start: time, end: planningEnd });
+            }
+            return result;
+          }
         } else {
           return result;
         }
@@ -3603,9 +3671,20 @@
   function populateEvents(rows, planFromTime, settings) {
     const parsed = rows.map((r) => parseRowParams(r, settings)).filter((e) => e.description !== "");
     const withAfter = addStartAfter(parsed);
-    const filled = fillDay(withAfter, settings.workdayStart, planFromTime);
+    const filled = fillDay(
+      withAfter,
+      settings.workdayStart,
+      planFromTime,
+      settings.workdayEnd
+    );
     const doneTodos = withAfter.filter((e) => e.doneAt != null);
-    return [filled, doneTodos];
+    const scheduledTodoUids = new Set(
+      filled.filter((e) => e.todo && e.start != null && e.end != null).map((e) => e.uid)
+    );
+    const overflowTodos = withAfter.filter(
+      (e) => e.todo && !e.done && !scheduledTodoUids.has(e.uid)
+    );
+    return [filled, doneTodos, overflowTodos];
   }
 
   // src/render.ts
@@ -3887,6 +3966,7 @@
     legendLenLimit: 22,
     defaultDuration: 15,
     workdayStartHours: 8,
+    workdayEndHours: 22,
     customColor1Tag: "",
     autoPostpone: true
   };
@@ -3909,11 +3989,12 @@
   }
   function argsToSettings(args) {
     var _a, _b;
-    const [, a1, a2, a3, a4] = args;
+    const [, a1, a2, a3, a4, a5] = args;
     const s = (_a = logseq.settings) != null ? _a : {};
     const baseLen = boundedInt(s.legendLenLimit, defaults.legendLenLimit, 15, 30);
     const baseDur = boundedInt(s.defaultDuration, defaults.defaultDuration, 5, 60);
     const baseWs = boundedInt(s.workdayStartHours, defaults.workdayStartHours, 6, 8);
+    const baseWe = boundedInt(s.workdayEndHours, defaults.workdayEndHours, 18, 22);
     const baseTag = (_b = s.customColor1Tag) != null ? _b : defaults.customColor1Tag;
     const autoPostpone = readBoolean(s.autoPostpone, defaults.autoPostpone);
     const tagRaw = a4 != null ? a4.trim().replace(/^["']|["']$/g, "") : baseTag;
@@ -3921,6 +4002,7 @@
       legendLenLimit: boundedInt(a1, baseLen, 15, 30),
       defaultDuration: boundedInt(a2, baseDur, 5, 60),
       workdayStart: boundedInt(a3, baseWs, 6, 8) * 60,
+      workdayEnd: boundedInt(a5, baseWe, 18, 22) * 60,
       customColor1Tag: tagRaw,
       autoPostpone
     };
@@ -3954,7 +4036,9 @@
   }
   async function childRows(children) {
     var _a;
-    if (!children) return [];
+    const dependencyUuids = /* @__PURE__ */ new Set();
+    const entityIds = /* @__PURE__ */ new Set();
+    if (!children) return { rows: [], dependencyUuids, entityIds };
     const rows = [];
     const orderedChildren = children.map((child, index) => ({ child, index })).sort((a, b) => childOrder(a.child, a.index) - childOrder(b.child, b.index));
     for (const { child: c } of orderedChildren) {
@@ -3964,9 +4048,11 @@
       if (!block) continue;
       const content = stripMeta((_a = block.content) != null ? _a : "");
       if (content === "") continue;
+      entityIds.add(block.id);
+      for (const match of content.matchAll(REF_RE)) dependencyUuids.add(match[1]);
       rows.push({ s: await resolveRefs(content), uid: block.uuid });
     }
-    return rows;
+    return { rows, dependencyUuids, entityIds };
   }
   function todayJournalDay() {
     const d = /* @__PURE__ */ new Date();
@@ -3976,6 +4062,9 @@
     const d = /* @__PURE__ */ new Date();
     return d.getHours() * 60 + d.getMinutes();
   }
+  function escapeHtml(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
   async function buildUI(uuid, args, showDone) {
     var _a;
     const settings = argsToSettings(args);
@@ -3983,7 +4072,8 @@
     if (!block) {
       return {
         html: `<div style="color:gray">Nautilus: block not found.</div>`,
-        rowUuids: /* @__PURE__ */ new Set()
+        trackedUuids: /* @__PURE__ */ new Set([uuid]),
+        trackedEntityIds: /* @__PURE__ */ new Set()
       };
     }
     const page = block.page ? await logseq.Editor.getPage(block.page.id) : null;
@@ -3991,13 +4081,22 @@
     const pageTitle = (_a = page == null ? void 0 : page.originalName) != null ? _a : "";
     const now = nowMinutes();
     const planFromTime = livePage && settings.autoPostpone ? nextScheduleBoundary(now) : settings.workdayStart;
-    const rows = await childRows(block.children);
-    const rowUuids = new Set(rows.map((r) => r.uid));
-    const [events, doneTodos] = populateEvents(rows, planFromTime, settings);
+    const childData = await childRows(
+      block.children
+    );
+    const rows = childData.rows;
+    const trackedUuids = /* @__PURE__ */ new Set([
+      uuid,
+      ...rows.map((row) => row.uid),
+      ...childData.dependencyUuids
+    ]);
+    const trackedEntityIds = /* @__PURE__ */ new Set([block.id, ...childData.entityIds]);
+    const [events, doneTodos, overflowTodos] = populateEvents(rows, planFromTime, settings);
     if (rows.length === 0) {
       return {
         html: `<div style="color:gray;font:13px Inter,sans-serif;padding:6px">Nautilus: add tasks &amp; events as <b>child blocks</b> of this block.</div>`,
-        rowUuids
+        trackedUuids,
+        trackedEntityIds
       };
     }
     const svg = renderSVG({
@@ -4011,11 +4110,51 @@
       geom: DEFAULT_GEOM
     });
     const btn = `<button data-on-click="nautToggleDone" data-uuid="${uuid}" style="background:gray;opacity:.5;color:#fefefe;margin:8px;padding:2px 10px;border:none;border-radius:8px;cursor:pointer">visible: ${showDone ? "all" : "undone"}</button>`;
-    return { html: `<div class="nautilus-container">${svg}<div>${btn}</div></div>`, rowUuids };
+    const overflowMinutes = overflowTodos.reduce((sum, event) => sum + event.duration, 0);
+    const overflowPreview = overflowTodos.slice(0, 3).map(
+      (event) => `<button data-on-click="nautEditBlock" data-uuid="${event.uid}" title="Edit this task" style="padding:0;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer">${escapeHtml(event.description)} <span style="opacity:.7">(${event.duration}m)</span></button>`
+    ).join(" \xB7 ");
+    const moreOverflow = Math.max(0, overflowTodos.length - 3);
+    const cutoff = minutesToTime(settings.workdayEnd);
+    const overflow = overflowTodos.length > 0 ? `<div role="status" style="margin:0 8px 8px;padding:6px 9px;border-radius:6px;background:rgba(234,15,15,.08);color:#b94a48;font:12px Inter,sans-serif"><strong>${overflowTodos.length} task${overflowTodos.length === 1 ? "" : "s"} (${overflowMinutes} min) do not fit before ${cutoff}.</strong> Reorder or shorten them.<div style="margin-top:3px;opacity:.9">${overflowPreview}${moreOverflow ? ` \xB7 +${moreOverflow} more` : ""}</div></div>` : "";
+    return {
+      html: `<div class="nautilus-container">${svg}<div>${btn}</div>${overflow}</div>`,
+      trackedUuids,
+      trackedEntityIds
+    };
+  }
+  function isCurrentContext(ctx, generation) {
+    return ctxByUuid.get(ctx.uuid) === ctx && isLatestRender(ctx, generation);
+  }
+  var slotValidationUnavailable = false;
+  async function slotIsValid(slot) {
+    if (slotValidationUnavailable) return true;
+    try {
+      return await logseq.UI.checkSlotValid(slot);
+    } catch (error) {
+      slotValidationUnavailable = true;
+      console.warn("Nautilus could not validate renderer slot.", error);
+      return true;
+    }
   }
   async function renderCtx(ctx) {
+    const generation = beginRender(ctx);
+    const validBeforeBuild = await slotIsValid(ctx.slot);
+    if (!isCurrentContext(ctx, generation)) return;
+    if (!validBeforeBuild) {
+      retireContext(ctxByUuid, ctx);
+      return;
+    }
     const built = await buildUI(ctx.uuid, ctx.args, ctx.showDone);
-    ctx.trackedUuids = /* @__PURE__ */ new Set([ctx.uuid, ...built.rowUuids]);
+    if (!isCurrentContext(ctx, generation)) return;
+    const validAfterBuild = await slotIsValid(ctx.slot);
+    if (!isCurrentContext(ctx, generation)) return;
+    if (!validAfterBuild) {
+      retireContext(ctxByUuid, ctx);
+      return;
+    }
+    ctx.trackedUuids = built.trackedUuids;
+    ctx.trackedEntityIds = built.trackedEntityIds;
     logseq.provideUI({
       key: `nautilus-${ctx.uuid}`,
       slot: ctx.slot,
@@ -4033,16 +4172,31 @@
   function renderAllContexts() {
     for (const ctx of ctxByUuid.values()) renderCtx(ctx).catch(console.error);
   }
-  function debounce(fn, delayMs) {
+  function createContextRenderQueue(delayMs) {
+    const pending = /* @__PURE__ */ new Set();
+    let renderEverything = false;
     let timer;
-    return () => {
+    return (contextUuids) => {
+      if (contextUuids == null) renderEverything = true;
+      else for (const uuid of contextUuids) pending.add(uuid);
       if (timer != null) window.clearTimeout(timer);
-      timer = window.setTimeout(fn, delayMs);
+      timer = window.setTimeout(() => {
+        timer = void 0;
+        if (renderEverything) {
+          renderEverything = false;
+          pending.clear();
+          renderAllContexts();
+          return;
+        }
+        const contexts = [...pending].map((uuid) => ctxByUuid.get(uuid)).filter((ctx) => ctx != null);
+        pending.clear();
+        for (const ctx of contexts) renderCtx(ctx).catch(console.error);
+      }, delayMs);
     };
   }
   var LOGSEQ_OPEN_MARKERS = /^(\s*)(TODO|DOING|NOW|LATER)\b/;
   var LOGSEQ_CLOSED_MARKERS = /^(\s*)(DONE|CANCELED|CANCELLED)\b/;
-  var PROGRESS_FORMAT2 = /(^|\s)d(\d{1,3})%/;
+  var PROGRESS_FORMAT2 = /(^|\s)d(\d{1,3})%(?=$|\s|[),.;])/;
   function markDone(content) {
     if (LOGSEQ_OPEN_MARKERS.test(content)) return content.replace(LOGSEQ_OPEN_MARKERS, "$1DONE");
     if (LOGSEQ_CLOSED_MARKERS.test(content)) return content;
@@ -4069,6 +4223,11 @@
   }
   function main() {
     logseq.provideModel({
+      async nautEditBlock(e) {
+        var _a;
+        const uuid = (_a = e.dataset) == null ? void 0 : _a.uuid;
+        if (uuid) await logseq.Editor.editBlock(uuid);
+      },
       async nautProgress(e) {
         var _a;
         const uuid = (_a = e.dataset) == null ? void 0 : _a.uuid;
@@ -4088,7 +4247,7 @@
       }
     });
     logseq.App.onMacroRendererSlotted(async ({ slot, payload }) => {
-      var _a, _b, _c;
+      var _a, _b, _c, _d, _e;
       const args = payload.arguments;
       if (!args || ((_a = args[0]) != null ? _a : "").trim().toLowerCase() !== MACRO) return;
       const uuid = payload.uuid;
@@ -4098,7 +4257,9 @@
         uuid,
         args,
         showDone: (_b = prev == null ? void 0 : prev.showDone) != null ? _b : true,
-        trackedUuids: (_c = prev == null ? void 0 : prev.trackedUuids) != null ? _c : /* @__PURE__ */ new Set([uuid])
+        trackedUuids: (_c = prev == null ? void 0 : prev.trackedUuids) != null ? _c : /* @__PURE__ */ new Set([uuid]),
+        trackedEntityIds: (_d = prev == null ? void 0 : prev.trackedEntityIds) != null ? _d : /* @__PURE__ */ new Set(),
+        renderGeneration: (_e = prev == null ? void 0 : prev.renderGeneration) != null ? _e : 0
       };
       ctxByUuid.set(uuid, ctx);
       await renderCtx(ctx);
@@ -4109,18 +4270,28 @@
       const len = boundedInt(ls.legendLenLimit, defaults.legendLenLimit, 15, 30);
       const dur = boundedInt(ls.defaultDuration, defaults.defaultDuration, 5, 60);
       const ws = boundedInt(ls.workdayStartHours, defaults.workdayStartHours, 6, 8);
+      const we = boundedInt(ls.workdayEndHours, defaults.workdayEndHours, 18, 22);
       const tag = (_b = ls.customColor1Tag) != null ? _b : defaults.customColor1Tag;
-      const tagArg = tag ? `, "${tag}"` : "";
       await logseq.Editor.insertAtEditingCursor(
-        `{{renderer ${MACRO}, ${len}, ${dur}, ${ws}${tagArg}}}`
+        `{{renderer ${MACRO}, ${len}, ${dur}, ${ws}, "${tag}", ${we}}}`
       );
     });
-    setInterval(() => {
+    const clockTimer = window.setInterval(() => {
       renderAllContexts();
     }, 3e4);
-    const debouncedRenderAll = debounce(renderAllContexts, 150);
-    logseq.DB.onChanged(() => debouncedRenderAll());
+    const queueContextRenders = createContextRenderQueue(150);
+    logseq.DB.onChanged(({ blocks }) => {
+      if (!Array.isArray(blocks) || blocks.length === 0) {
+        queueContextRenders(null);
+        return;
+      }
+      queueContextRenders(affectedContextUuids(ctxByUuid.values(), blocks));
+    });
     logseq.onSettingsChanged(() => renderAllContexts());
+    logseq.beforeunload(async () => {
+      window.clearInterval(clockTimer);
+      ctxByUuid.clear();
+    });
     console.log("Nautilus for Logseq loaded.");
   }
   var settingsSchema = [
@@ -4139,6 +4310,15 @@
       default: "8",
       title: "Workday start time",
       description: "Hour the spiral begins (6, 7 or 8 am). Used for newly inserted spirals."
+    },
+    {
+      key: "workdayEndHours",
+      type: "enum",
+      enumChoices: ["18", "19", "20", "21", "22"],
+      enumPicker: "select",
+      default: "22",
+      title: "Planning end time",
+      description: "Stop scheduling flexible tasks at this hour (18:00\u201322:00)."
     },
     {
       key: "defaultDuration",

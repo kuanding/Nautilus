@@ -22,7 +22,7 @@ import {
   PI,
   SNAIL_BLUEPRINT_OUTER_RADIUSES,
 } from "./geometry";
-import { NautEvent, Settings, WORKDAY_END } from "./parse";
+import { NautEvent, Settings } from "./parse";
 
 const FONT_FAMILY = "Inter, sans-serif";
 const SNAIL_TEMPLATE_COLOR = "#888888";

@@ -20,6 +20,15 @@ Nautilus 是一個給 Logseq 用的螺旋時鐘日計畫工具。
 - 灰色：已完成任務或已過期事件
 - 紅色指針：現在時間
 
+## 0.2.0 新功能
+
+- 可將規劃截止時間設為 18:00–22:00。
+- 直接看到今天排不下的任務、剩餘分鐘，並點擊名稱編輯 block。
+- 更嚴格的時間解析、精準重畫與過期非同步渲染防護。
+- 14 個核心自動回歸測試。
+
+完整內容請見 [CHANGELOG](./CHANGELOG.md)。
+
 ## 安裝與載入
 
 ### 一般使用者
@@ -202,6 +211,7 @@ Nautilus 的核心規則很簡單：
 - 事件固定在指定時間。
 - 任務依照子 block 順序排入空檔。
 - 在一般頁面及今天的 journal 頁面上，未完成任務會順延到下一個 10 分鐘切點（例如現在是 17:01，就從 17:10 開始排），不會再出現在過去的時間。
+- 彈性任務只會排到設定的規劃截止時間（預設 22:00）；排不進今天的任務會在螺旋圖下方列出名稱與剩餘分鐘數，點擊名稱可直接編輯該 block，避免畫面假裝今天還塞得下。
 - 可在 Plugin settings 關閉自動順延；關閉後，任務會從設定的工作日開始時間排起。
 - 任務如果放在某個事件後面，就不會被排到那個事件結束以前。
 
@@ -213,6 +223,7 @@ Plugin settings 裡可以調整：
 
 - Automatically postpone unfinished tasks：是否將未完成任務自動順延到下一個 10 分鐘切點（預設開啟）
 - Workday start time：工作日開始時間，只支援 6、7、8 am
+- Planning end time：停止排入彈性任務的時間，可選 18:00–22:00
 - Default task duration：沒有寫時長時的預設任務分鐘數
 - Max legend length：螺旋圖旁邊文字最多顯示幾個字元
 - Red-color trigger word：紅色標記用的觸發字
@@ -220,13 +231,13 @@ Plugin settings 裡可以調整：
 Renderer macro 也可以直接覆蓋這些設定：
 
 ```text
-{{renderer :nautilus, <legendLen>, <defaultDuration>, <workdayStartHours>, "<redTag>"}}
+{{renderer :nautilus, <legendLen>, <defaultDuration>, <workdayStartHours>, "<redTag>", <planningEndHours>}}
 ```
 
 例如：
 
 ```text
-{{renderer :nautilus, 22, 30, 8, "#TOP"}}
+{{renderer :nautilus, 22, 30, 8, "#TOP", 21}}
 ```
 
 ## 常見問題
@@ -272,9 +283,16 @@ TODO 任務 30m
 ```bash
 npm run build      # 打包 src -> dist/main.js，並同步 logseq-unpacked
 npm run release    # 產生給一般使用者直接載入的 release/logseq-nautilus
+npm test           # 執行核心解析與排程測試
 npm run watch      # 開發時持續重建
 npm run typecheck  # TypeScript 型別檢查
 ```
+
+執行期間的資料庫變更會依 block UUID 與 parent entity，只重畫受影響的
+Nautilus 實例。被引用的來源 block 也會列為依賴；若 transaction 沒有提供
+block 資訊，則會安全地退回重畫所有可見實例。非同步渲染使用 generation
+guard，舊結果不能覆蓋新狀態；失效的 renderer slot 會在刷新時回收，plugin
+卸載時也會清除時鐘 timer 與 context registry。
 
 ## Attribution / Credit
 
