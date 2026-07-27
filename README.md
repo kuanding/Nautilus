@@ -4,6 +4,15 @@
 
 A stress-free **spiral day planner** for Logseq.
 
+## Browser version
+
+Use the standalone, mobile-friendly web app at
+**<https://kuanding.github.io/Nautilus/>**.
+
+Its source is in [`html/`](./html). It runs without a backend, saves each
+user's journals to browser storage, carries unfinished tasks into the next day,
+supports JSON backup/restore, and follows the system light/dark theme.
+
 <img width="1229" height="904" alt="image" src="https://github.com/user-attachments/assets/037b3a5e-0bbb-48d8-ac05-68f38470b1f4" />
 
 
@@ -135,4 +144,6 @@ port and is not affiliated with or endorsed by the original author.
 Sources:
 
 - Original project: [tombarys/roam-depot-nautilus](https://github.com/tombarys/roam-depot-nautilus)
+- Logseq and static web adaptation:
+  [Mick Huang / @kuanding](https://github.com/kuanding)
 - Article: [Nautilus for Roam Research](https://freelancing.eu/news/nautilus-for-roam-research/)

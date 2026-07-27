@@ -5,6 +5,19 @@ All notable changes to Nautilus for Logseq are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Standalone, dependency-free browser edition under `html/`, including the
+  block editor, desktop/touch drag-and-drop, live spiral schedule, daily
+  journals, unfinished-task carry-over, JSON backup/restore, responsive layout,
+  and system/light/dark themes.
+- GitHub Pages deployment workflow for
+  `https://kuanding.github.io/Nautilus/`.
+- Bilingual English/Traditional Chinese web documentation and explicit credit
+  links for original creator Tom Barys and maintainer Mick Huang.
+
 ## [0.2.0] - 2026-07-27
 
 ### Added
