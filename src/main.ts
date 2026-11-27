@@ -7,7 +7,7 @@
  */
 import "@logseq/libs";
 import type { BlockEntity, BlockUUID, BlockUUIDTuple } from "@logseq/libs/dist/LSPlugin";
-import { affectedContextUuids } from "./change";
+import { affectedContextKeys } from "./change";
 import { DEFAULT_GEOM } from "./geometry";
 import {
   beginRender,
@@ -27,15 +27,20 @@ import { nextScheduleBoundary } from "./time";
 const MACRO = ":nautilus";
 
 interface RenderCtx {
+  /** Registry key: the renderer slot id. One block can render in several slots
+   * at once (main panel + sidebar), each needing its own context. */
+  key: string;
   slot: string;
   uuid: string;
+  /** True once this slot has been given UI at least once. */
+  rendered: boolean;
   args: string[];
   showDone: boolean;
   trackedUuids: Set<string>;
   trackedEntityIds: Set<number>;
   renderGeneration: number;
 }
-const ctxByUuid = new Map<string, RenderCtx>();
+const ctxBySlot = new Map<string, RenderCtx>();
 
 // ---------- settings (plugin-wide defaults; macro args may override) ----------
 
@@ -207,7 +212,12 @@ interface BuiltUI {
   trackedEntityIds: Set<number>;
 }
 
-async function buildUI(uuid: string, args: string[], showDone: boolean): Promise<BuiltUI> {
+async function buildUI(
+  uuid: string,
+  slot: string,
+  args: string[],
+  showDone: boolean,
+): Promise<BuiltUI> {
   const settings = argsToSettings(args);
   const block = await logseq.Editor.getBlock(uuid, { includeChildren: true });
   if (!block) {
@@ -265,7 +275,7 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
   });
 
   const btn =
-    `<button data-on-click="nautToggleDone" data-uuid="${uuid}" ` +
+    `<button data-on-click="nautToggleDone" data-slot="${escapeHtml(slot)}" ` +
     `style="background:gray;opacity:.5;color:#fefefe;margin:8px;padding:2px 10px;` +
     `border:none;border-radius:8px;cursor:pointer">visible: ${showDone ? "all" : "undone"}</button>`;
 
@@ -305,7 +315,7 @@ async function buildUI(uuid: string, args: string[], showDone: boolean): Promise
 }
 
 function isCurrentContext(ctx: RenderCtx, generation: number): boolean {
-  return ctxByUuid.get(ctx.uuid) === ctx && isLatestRender(ctx, generation);
+  return ctxBySlot.get(ctx.key) === ctx && isLatestRender(ctx, generation);
 }
 
 let slotValidationUnavailable = false;
@@ -325,27 +335,27 @@ async function slotIsValid(slot: string): Promise<boolean> {
 
 async function renderCtx(ctx: RenderCtx): Promise<void> {
   const generation = beginRender(ctx);
-  const validBeforeBuild = await slotIsValid(ctx.slot);
-  if (!isCurrentContext(ctx, generation)) return;
-  if (!validBeforeBuild) {
-    retireContext(ctxByUuid, ctx);
+  // A slot that is not in the DOM *yet* must not block the first render:
+  // Logseq stores provideUI content by slot id and shows it when the slot
+  // mounts (the main panel can fire the slot hook before the element is
+  // attached). Validity is only used to retire slots that have already been
+  // rendered and have since been removed.
+  if (ctx.rendered && !(await slotIsValid(ctx.slot))) {
+    if (isCurrentContext(ctx, generation)) retireContext(ctxBySlot, ctx);
     return;
   }
-
-  const built = await buildUI(ctx.uuid, ctx.args, ctx.showDone);
   if (!isCurrentContext(ctx, generation)) return;
 
-  const validAfterBuild = await slotIsValid(ctx.slot);
+  const built = await buildUI(ctx.uuid, ctx.slot, ctx.args, ctx.showDone);
   if (!isCurrentContext(ctx, generation)) return;
-  if (!validAfterBuild) {
-    retireContext(ctxByUuid, ctx);
-    return;
-  }
 
   ctx.trackedUuids = built.trackedUuids;
   ctx.trackedEntityIds = built.trackedEntityIds;
+  ctx.rendered = true;
   logseq.provideUI({
-    key: `nautilus-${ctx.uuid}`,
+    // The key must be unique per slot; a per-block key makes the main-panel
+    // and sidebar instances overwrite each other.
+    key: `nautilus-${ctx.slot}`,
     slot: ctx.slot,
     reset: true,
     template: built.html,
@@ -353,7 +363,7 @@ async function renderCtx(ctx: RenderCtx): Promise<void> {
 }
 
 function contextsForBlock(uuid: string): RenderCtx[] {
-  return [...ctxByUuid.values()].filter((ctx) => ctx.trackedUuids.has(uuid));
+  return [...ctxBySlot.values()].filter((ctx) => ctx.trackedUuids.has(uuid));
 }
 
 async function renderContextsForBlock(uuid: string): Promise<void> {
@@ -362,16 +372,16 @@ async function renderContextsForBlock(uuid: string): Promise<void> {
 }
 
 function renderAllContexts(): void {
-  for (const ctx of ctxByUuid.values()) renderCtx(ctx).catch(console.error);
+  for (const ctx of ctxBySlot.values()) renderCtx(ctx).catch(console.error);
 }
 
-function createContextRenderQueue(delayMs: number): (contextUuids: Iterable<string> | null) => void {
+function createContextRenderQueue(delayMs: number): (contextKeys: Iterable<string> | null) => void {
   const pending = new Set<string>();
   let renderEverything = false;
   let timer: number | undefined;
-  return (contextUuids) => {
-    if (contextUuids == null) renderEverything = true;
-    else for (const uuid of contextUuids) pending.add(uuid);
+  return (contextKeys) => {
+    if (contextKeys == null) renderEverything = true;
+    else for (const key of contextKeys) pending.add(key);
     if (timer != null) window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       timer = undefined;
@@ -382,7 +392,7 @@ function createContextRenderQueue(delayMs: number): (contextUuids: Iterable<stri
         return;
       }
       const contexts = [...pending]
-        .map((uuid) => ctxByUuid.get(uuid))
+        .map((key) => ctxBySlot.get(key))
         .filter((ctx): ctx is RenderCtx => ctx != null);
       pending.clear();
       for (const ctx of contexts) renderCtx(ctx).catch(console.error);
@@ -439,10 +449,10 @@ function main() {
       await updateBlockProgress(uuid, 10);
       await renderContextsForBlock(uuid);
     },
-    async nautToggleDone(e: { dataset: { uuid: string } }) {
-      const uuid = e.dataset?.uuid;
-      if (!uuid) return;
-      const ctx = ctxByUuid.get(uuid);
+    async nautToggleDone(e: { dataset: { slot: string } }) {
+      const slot = e.dataset?.slot;
+      if (!slot) return;
+      const ctx = ctxBySlot.get(slot);
       if (ctx) {
         ctx.showDone = !ctx.showDone;
         await renderCtx(ctx);
@@ -454,9 +464,11 @@ function main() {
     const args = payload.arguments;
     if (!args || (args[0] ?? "").trim().toLowerCase() !== MACRO) return;
     const uuid = payload.uuid;
-    const prev = ctxByUuid.get(uuid);
+    const prev = ctxBySlot.get(slot);
     const ctx: RenderCtx = {
+      key: slot,
       slot,
+      rendered: false,
       uuid,
       args,
       showDone: prev?.showDone ?? true,
@@ -464,7 +476,7 @@ function main() {
       trackedEntityIds: prev?.trackedEntityIds ?? new Set(),
       renderGeneration: prev?.renderGeneration ?? 0,
     };
-    ctxByUuid.set(uuid, ctx);
+    ctxBySlot.set(slot, ctx);
     await renderCtx(ctx);
   });
 
@@ -491,12 +503,12 @@ function main() {
       queueContextRenders(null);
       return;
     }
-    queueContextRenders(affectedContextUuids(ctxByUuid.values(), blocks));
+    queueContextRenders(affectedContextKeys(ctxBySlot.values(), blocks));
   });
   logseq.onSettingsChanged(() => renderAllContexts());
   logseq.beforeunload(async () => {
     window.clearInterval(clockTimer);
-    ctxByUuid.clear();
+    ctxBySlot.clear();
   });
 
   console.log("Nautilus for Logseq loaded.");

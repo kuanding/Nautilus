@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { affectedContextUuids, TrackedContext } from "../src/change";
+import { affectedContextKeys, TrackedContext } from "../src/change";
 import {
   beginRender,
   isLatestRender,
@@ -49,6 +49,7 @@ function context(
   trackedEntityIds: number[],
 ): TrackedContext {
   return {
+    key: uuid,
     uuid,
     trackedUuids: new Set(trackedUuids),
     trackedEntityIds: new Set(trackedEntityIds),
@@ -127,7 +128,7 @@ const tests: Array<[string, () => void]> = [
       context("planner-b", ["planner-b", "task-b"], [200, 201]),
     ];
     assert.deepEqual(
-      [...affectedContextUuids(contexts, [{ uuid: "task-a", id: 101 }])],
+      [...affectedContextKeys(contexts, [{ uuid: "task-a", id: 101 }])],
       ["planner-a"],
     );
   }],
@@ -137,7 +138,7 @@ const tests: Array<[string, () => void]> = [
       context("planner-b", ["planner-b"], [200]),
     ];
     assert.deepEqual(
-      [...affectedContextUuids(contexts, [{ uuid: "new-task", id: 102, parent: { id: 100 } }])],
+      [...affectedContextKeys(contexts, [{ uuid: "new-task", id: 102, parent: { id: 100 } }])],
       ["planner-a"],
     );
   }],
@@ -146,34 +147,42 @@ const tests: Array<[string, () => void]> = [
       context("planner-a", ["planner-a", "referenced-source"], [100, 101]),
     ];
     assert.deepEqual(
-      [...affectedContextUuids(contexts, [{ uuid: "referenced-source", id: 999 }])],
+      [...affectedContextKeys(contexts, [{ uuid: "referenced-source", id: 999 }])],
       ["planner-a"],
     );
     assert.deepEqual(
-      [...affectedContextUuids(contexts, [{ uuid: "unrelated", id: 500 }])],
+      [...affectedContextKeys(contexts, [{ uuid: "unrelated", id: 500 }])],
       [],
     );
   }],
+  ["routes changes to every rendered instance of the same block", () => {
+    const main = { ...context("planner", ["planner", "task"], [1, 2]), key: "slot-main" };
+    const side = { ...context("planner", ["planner", "task"], [1, 2]), key: "slot-side" };
+    assert.deepEqual(
+      [...affectedContextKeys([main, side], [{ uuid: "task", id: 2 }])].sort(),
+      ["slot-main", "slot-side"],
+    );
+  }],
   ["prevents an older async render from publishing after a newer render starts", () => {
-    const lifecycle: RenderLifecycle = { uuid: "planner", renderGeneration: 0 };
+    const lifecycle: RenderLifecycle = { key: "slot-1", uuid: "planner", renderGeneration: 0 };
     const older = beginRender(lifecycle);
     const newer = beginRender(lifecycle);
     assert.equal(isLatestRender(lifecycle, older), false);
     assert.equal(isLatestRender(lifecycle, newer), true);
   }],
   ["retiring an old context cannot delete its newer replacement", () => {
-    const oldContext: RenderLifecycle = { uuid: "planner", renderGeneration: 1 };
-    const replacement: RenderLifecycle = { uuid: "planner", renderGeneration: 2 };
-    const contexts = new Map([["planner", replacement]]);
+    const oldContext: RenderLifecycle = { key: "slot-1", uuid: "planner", renderGeneration: 1 };
+    const replacement: RenderLifecycle = { key: "slot-1", uuid: "planner", renderGeneration: 2 };
+    const contexts = new Map([["slot-1", replacement]]);
     assert.equal(retireContext(contexts, oldContext), false);
-    assert.equal(contexts.get("planner"), replacement);
+    assert.equal(contexts.get("slot-1"), replacement);
     assert.equal(isLatestRender(oldContext, 1), false);
   }],
   ["retiring the active context invalidates work and removes it", () => {
-    const active: RenderLifecycle = { uuid: "planner", renderGeneration: 3 };
-    const contexts = new Map([["planner", active]]);
+    const active: RenderLifecycle = { key: "slot-1", uuid: "planner", renderGeneration: 3 };
+    const contexts = new Map([["slot-1", active]]);
     assert.equal(retireContext(contexts, active), true);
-    assert.equal(contexts.has("planner"), false);
+    assert.equal(contexts.has("slot-1"), false);
     assert.equal(isLatestRender(active, 3), false);
   }],
 ];

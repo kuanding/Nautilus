@@ -1,6 +1,7 @@
 /** Pure lifecycle primitives for async renderer contexts. */
 
 export interface RenderLifecycle {
+  key: string;
   uuid: string;
   renderGeneration: number;
 }
@@ -20,12 +21,12 @@ export function isLatestRender(
 }
 
 /** Invalidate in-flight work and remove this exact context from its registry.
- * An older context can never delete a newer replacement with the same UUID. */
+ * An older context can never delete a newer replacement with the same key. */
 export function retireContext<T extends RenderLifecycle>(
   contexts: Map<string, T>,
   context: T,
 ): boolean {
   context.renderGeneration += 1;
-  if (contexts.get(context.uuid) !== context) return false;
-  return contexts.delete(context.uuid);
+  if (contexts.get(context.key) !== context) return false;
+  return contexts.delete(context.key);
 }

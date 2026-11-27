@@ -32,6 +32,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - End-of-day rich clipboard summaries with the spiral image, completed tasks,
   continuing tasks, and work notes, plus text-copy and PNG-download fallbacks.
 
+### Fixed
+
+- Logseq renderer no longer stays blank in the main panel when the same block is
+  also (or only) visible in the sidebar: each renderer slot now has its own
+  context and `provideUI` key, and a slot that is not yet attached to the DOM no
+  longer cancels the first render.
+
 ### Changed
 
 - The static web interface now scales typography, controls, spacing, and the

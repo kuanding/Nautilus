@@ -3265,12 +3265,12 @@
     const parentId = (_a = block.parent) == null ? void 0 : _a.id;
     return parentId != null && context.trackedEntityIds.has(parentId);
   }
-  function affectedContextUuids(contexts, blocks) {
+  function affectedContextKeys(contexts, blocks) {
     const changed = [...blocks];
     const affected = /* @__PURE__ */ new Set();
     for (const context of contexts) {
       if (changed.some((block) => changedBlockAffectsContext(context, block))) {
-        affected.add(context.uuid);
+        affected.add(context.key);
       }
     }
     return affected;
@@ -3432,8 +3432,8 @@
   }
   function retireContext(contexts, context) {
     context.renderGeneration += 1;
-    if (contexts.get(context.uuid) !== context) return false;
-    return contexts.delete(context.uuid);
+    if (contexts.get(context.key) !== context) return false;
+    return contexts.delete(context.key);
   }
 
   // src/parse.ts
@@ -3961,7 +3961,7 @@
 
   // src/main.ts
   var MACRO = ":nautilus";
-  var ctxByUuid = /* @__PURE__ */ new Map();
+  var ctxBySlot = /* @__PURE__ */ new Map();
   var defaults = {
     legendLenLimit: 22,
     defaultDuration: 15,
@@ -4068,7 +4068,7 @@
   function editionsFooter() {
     return `<nav aria-label="Other Nautilus editions" style="display:flex;flex-wrap:wrap;gap:5px 9px;align-items:center;margin:6px 8px 2px;color:var(--ls-secondary-text-color,#7b8581);font:11px Inter,sans-serif"><span>Also available:</span><a href="https://kuanding.github.io/Nautilus/" target="_blank" rel="noopener noreferrer" style="color:var(--ls-link-text-color,#0d6f69)">Web app</a><span aria-hidden="true">\xB7</span><a href="https://github.com/kuanding/Nautilus/tree/main/chrome-extension" target="_blank" rel="noopener noreferrer" style="color:var(--ls-link-text-color,#0d6f69)">Chrome side panel</a></nav>`;
   }
-  async function buildUI(uuid, args, showDone) {
+  async function buildUI(uuid, slot, args, showDone) {
     var _a;
     const settings = argsToSettings(args);
     const block = await logseq.Editor.getBlock(uuid, { includeChildren: true });
@@ -4112,7 +4112,7 @@
       settings,
       geom: DEFAULT_GEOM
     });
-    const btn = `<button data-on-click="nautToggleDone" data-uuid="${uuid}" style="background:gray;opacity:.5;color:#fefefe;margin:8px;padding:2px 10px;border:none;border-radius:8px;cursor:pointer">visible: ${showDone ? "all" : "undone"}</button>`;
+    const btn = `<button data-on-click="nautToggleDone" data-slot="${escapeHtml(slot)}" style="background:gray;opacity:.5;color:#fefefe;margin:8px;padding:2px 10px;border:none;border-radius:8px;cursor:pointer">visible: ${showDone ? "all" : "undone"}</button>`;
     const overflowMinutes = overflowTodos.reduce((sum, event) => sum + event.duration, 0);
     const overflowPreview = overflowTodos.slice(0, 3).map(
       (event) => `<button data-on-click="nautEditBlock" data-uuid="${event.uid}" title="Edit this task" style="padding:0;border:0;background:transparent;color:inherit;font:inherit;text-decoration:underline;cursor:pointer">${escapeHtml(event.description)} <span style="opacity:.7">(${event.duration}m)</span></button>`
@@ -4127,7 +4127,7 @@
     };
   }
   function isCurrentContext(ctx, generation) {
-    return ctxByUuid.get(ctx.uuid) === ctx && isLatestRender(ctx, generation);
+    return ctxBySlot.get(ctx.key) === ctx && isLatestRender(ctx, generation);
   }
   var slotValidationUnavailable = false;
   async function slotIsValid(slot) {
@@ -4142,46 +4142,42 @@
   }
   async function renderCtx(ctx) {
     const generation = beginRender(ctx);
-    const validBeforeBuild = await slotIsValid(ctx.slot);
-    if (!isCurrentContext(ctx, generation)) return;
-    if (!validBeforeBuild) {
-      retireContext(ctxByUuid, ctx);
+    if (ctx.rendered && !await slotIsValid(ctx.slot)) {
+      if (isCurrentContext(ctx, generation)) retireContext(ctxBySlot, ctx);
       return;
     }
-    const built = await buildUI(ctx.uuid, ctx.args, ctx.showDone);
     if (!isCurrentContext(ctx, generation)) return;
-    const validAfterBuild = await slotIsValid(ctx.slot);
+    const built = await buildUI(ctx.uuid, ctx.slot, ctx.args, ctx.showDone);
     if (!isCurrentContext(ctx, generation)) return;
-    if (!validAfterBuild) {
-      retireContext(ctxByUuid, ctx);
-      return;
-    }
     ctx.trackedUuids = built.trackedUuids;
     ctx.trackedEntityIds = built.trackedEntityIds;
+    ctx.rendered = true;
     logseq.provideUI({
-      key: `nautilus-${ctx.uuid}`,
+      // The key must be unique per slot; a per-block key makes the main-panel
+      // and sidebar instances overwrite each other.
+      key: `nautilus-${ctx.slot}`,
       slot: ctx.slot,
       reset: true,
       template: built.html
     });
   }
   function contextsForBlock(uuid) {
-    return [...ctxByUuid.values()].filter((ctx) => ctx.trackedUuids.has(uuid));
+    return [...ctxBySlot.values()].filter((ctx) => ctx.trackedUuids.has(uuid));
   }
   async function renderContextsForBlock(uuid) {
     const contexts = contextsForBlock(uuid);
     await Promise.all(contexts.map((ctx) => renderCtx(ctx).catch(console.error)));
   }
   function renderAllContexts() {
-    for (const ctx of ctxByUuid.values()) renderCtx(ctx).catch(console.error);
+    for (const ctx of ctxBySlot.values()) renderCtx(ctx).catch(console.error);
   }
   function createContextRenderQueue(delayMs) {
     const pending = /* @__PURE__ */ new Set();
     let renderEverything = false;
     let timer;
-    return (contextUuids) => {
-      if (contextUuids == null) renderEverything = true;
-      else for (const uuid of contextUuids) pending.add(uuid);
+    return (contextKeys) => {
+      if (contextKeys == null) renderEverything = true;
+      else for (const key of contextKeys) pending.add(key);
       if (timer != null) window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         timer = void 0;
@@ -4191,7 +4187,7 @@
           renderAllContexts();
           return;
         }
-        const contexts = [...pending].map((uuid) => ctxByUuid.get(uuid)).filter((ctx) => ctx != null);
+        const contexts = [...pending].map((key) => ctxBySlot.get(key)).filter((ctx) => ctx != null);
         pending.clear();
         for (const ctx of contexts) renderCtx(ctx).catch(console.error);
       }, delayMs);
@@ -4240,9 +4236,9 @@
       },
       async nautToggleDone(e) {
         var _a;
-        const uuid = (_a = e.dataset) == null ? void 0 : _a.uuid;
-        if (!uuid) return;
-        const ctx = ctxByUuid.get(uuid);
+        const slot = (_a = e.dataset) == null ? void 0 : _a.slot;
+        if (!slot) return;
+        const ctx = ctxBySlot.get(slot);
         if (ctx) {
           ctx.showDone = !ctx.showDone;
           await renderCtx(ctx);
@@ -4254,9 +4250,11 @@
       const args = payload.arguments;
       if (!args || ((_a = args[0]) != null ? _a : "").trim().toLowerCase() !== MACRO) return;
       const uuid = payload.uuid;
-      const prev = ctxByUuid.get(uuid);
+      const prev = ctxBySlot.get(slot);
       const ctx = {
+        key: slot,
         slot,
+        rendered: false,
         uuid,
         args,
         showDone: (_b = prev == null ? void 0 : prev.showDone) != null ? _b : true,
@@ -4264,7 +4262,7 @@
         trackedEntityIds: (_d = prev == null ? void 0 : prev.trackedEntityIds) != null ? _d : /* @__PURE__ */ new Set(),
         renderGeneration: (_e = prev == null ? void 0 : prev.renderGeneration) != null ? _e : 0
       };
-      ctxByUuid.set(uuid, ctx);
+      ctxBySlot.set(slot, ctx);
       await renderCtx(ctx);
     });
     logseq.Editor.registerSlashCommand("Nautilus", async () => {
@@ -4288,12 +4286,12 @@
         queueContextRenders(null);
         return;
       }
-      queueContextRenders(affectedContextUuids(ctxByUuid.values(), blocks));
+      queueContextRenders(affectedContextKeys(ctxBySlot.values(), blocks));
     });
     logseq.onSettingsChanged(() => renderAllContexts());
     logseq.beforeunload(async () => {
       window.clearInterval(clockTimer);
-      ctxByUuid.clear();
+      ctxBySlot.clear();
     });
     console.log("Nautilus for Logseq loaded.");
   }

@@ -2,6 +2,10 @@
  * dependency tracking can be regression-tested without a plugin runtime. */
 
 export interface TrackedContext {
+  /** Unique registry key of the rendered instance (the renderer slot id). The
+   * same block can be rendered in several places at once, e.g. main panel and
+   * sidebar, so the block uuid alone is not a unique identity. */
+  key: string;
   uuid: string;
   trackedUuids: Set<string>;
   trackedEntityIds: Set<number>;
@@ -23,7 +27,7 @@ export function changedBlockAffectsContext(
   return parentId != null && context.trackedEntityIds.has(parentId);
 }
 
-export function affectedContextUuids(
+export function affectedContextKeys(
   contexts: Iterable<TrackedContext>,
   blocks: Iterable<ChangedBlock>,
 ): Set<string> {
@@ -31,7 +35,7 @@ export function affectedContextUuids(
   const affected = new Set<string>();
   for (const context of contexts) {
     if (changed.some((block) => changedBlockAffectsContext(context, block))) {
-      affected.add(context.uuid);
+      affected.add(context.key);
     }
   }
   return affected;
